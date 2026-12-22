@@ -119,18 +119,19 @@ class AnimLibraryDialog(QtWidgets.QDialog):
         self.resize(880, 610)
         self.setMinimumSize(680, 460)
 
-        from . import main_window as mw
-        cfg = mw._load_theme_config_from_docs()
+        from . import mw_theme
+        cfg = mw_theme._load_theme_config_from_docs()
+        self._synced_theme_ver = mw_theme.get_theme_version()
         self._thumb_px = max(64, min(160, int(cfg.get("anim_lib_thumb_px", 112))))
         self._init_view_icon = bool(cfg.get("anim_lib_view_icon", True))
         if main_win is not None and hasattr(main_win, "styleSheet"):
             self.setStyleSheet(main_win.styleSheet())
         else:
-            t_nm = mw._normalize_theme_name(cfg.get("theme", mw.DEFAULT_THEME_NAME))
+            t_nm = mw_theme._normalize_theme_name(cfg.get("theme", mw_theme.DEFAULT_THEME_NAME))
             c_acc = cfg.get("custom_accent")
             f_px = int(cfg.get("font_px", 12))
-            has_bg = bool(mw.resolve_theme_bg_path(t_nm, bool(cfg.get("bg_enabled", True)), str(cfg.get("custom_bg_path", "") or "")))
-            self.setStyleSheet(mw._build_theme_stylesheet(t_nm, c_acc, f_px, has_bg_img=has_bg))
+            has_bg = bool(mw_theme.resolve_theme_bg_path(t_nm, bool(cfg.get("bg_enabled", True)), str(cfg.get("custom_bg_path", "") or "")))
+            self.setStyleSheet(mw_theme._build_theme_stylesheet(t_nm, c_acc, f_px, has_bg_img=has_bg))
 
         self._local_slots = {}
         self._local_snaps = {}
@@ -189,8 +190,8 @@ class AnimLibraryDialog(QtWidgets.QDialog):
 
     def _save_layout_to_cfg(self):
         try:
-            from . import main_window as mw
-            cfg = mw._load_theme_config_from_docs()
+            from . import mw_theme
+            cfg = mw_theme._load_theme_config_from_docs()
             g = self.geometry()
             cfg["anim_lib_geo"] = [int(g.x()), int(g.y()), int(g.width()), int(g.height())]
             if hasattr(self, "splitter"):
@@ -199,7 +200,8 @@ class AnimLibraryDialog(QtWidgets.QDialog):
                     cfg["anim_lib_splitter"] = [int(sz[0]), int(sz[1])]
             cfg["anim_lib_thumb_px"] = int(self._thumb_px)
             cfg["anim_lib_view_icon"] = bool(self.btn_view_mode.isChecked()) if hasattr(self, "btn_view_mode") else True
-            mw._save_theme_config_to_docs(cfg)
+            mw_theme._save_theme_config_to_docs(cfg)
+            self._synced_theme_ver = mw_theme.get_theme_version()
         except Exception:
             pass
 
@@ -1734,23 +1736,41 @@ class AnimLibraryDialog(QtWidgets.QDialog):
         else:
             self._set_status("已将 {} 条记录批量{}至目录「{}」。".format(len(valid_idxs), act_cn, dst))
 
+    def _sync_theme_from_cache_if_needed(self):
+        from . import mw_theme
+        cur_ver = mw_theme.get_theme_version()
+        if cur_ver == getattr(self, "_synced_theme_ver", -1):
+            return
+        self._synced_theme_ver = cur_ver
+        m = self._live_mw()
+        if m is not None and hasattr(m, "styleSheet"):
+            self.setStyleSheet(m.styleSheet())
+        else:
+            cfg = mw_theme.get_cached_theme_config()
+            t_nm = mw_theme._normalize_theme_name(cfg.get("theme", mw_theme.DEFAULT_THEME_NAME))
+            c_acc = cfg.get("custom_accent")
+            f_px = int(cfg.get("font_px", 12))
+            has_bg = bool(mw_theme.resolve_theme_bg_path(t_nm, bool(cfg.get("bg_enabled", True)), str(cfg.get("custom_bg_path", "") or "")))
+            self.setStyleSheet(mw_theme._build_theme_stylesheet(t_nm, c_acc, f_px, has_bg_img=has_bg))
+        self.update()
+
     def paintEvent(self, event):
         try:
-            from . import main_window as mw
+            from . import mw_theme
             m = self._live_mw()
             if m is not None:
-                mw.paint_themed_background(
+                mw_theme.paint_themed_background(
                     self,
-                    theme_name=getattr(m, "_theme_name", mw.DEFAULT_THEME_NAME),
+                    theme_name=getattr(m, "_theme_name", mw_theme.DEFAULT_THEME_NAME),
                     bg_enabled=getattr(m, "_bg_enabled", True),
                     bg_opacity=getattr(m, "_bg_opacity", 0.34),
                     custom_bg_path=getattr(m, "_custom_bg_path", ""),
                 )
             else:
-                cfg = mw._load_theme_config_from_docs()
-                mw.paint_themed_background(
+                cfg = mw_theme.get_cached_theme_config()
+                mw_theme.paint_themed_background(
                     self,
-                    theme_name=cfg.get("theme", mw.DEFAULT_THEME_NAME),
+                    theme_name=cfg.get("theme", mw_theme.DEFAULT_THEME_NAME),
                     bg_enabled=bool(cfg.get("bg_enabled", True)),
                     bg_opacity=float(cfg.get("bg_opacity", 0.34)),
                     custom_bg_path=str(cfg.get("custom_bg_path", "") or ""),
@@ -1760,6 +1780,10 @@ class AnimLibraryDialog(QtWidgets.QDialog):
 
     def changeEvent(self, event):
         if event.type() == QtCore.QEvent.ActivationChange and self.isActiveWindow():
+            try:
+                self._sync_theme_from_cache_if_needed()
+            except Exception:
+                pass
             try:
                 if self._sync_from_disk_if_changed(force=False):
                     self._rebuild_tree(select_sid=self._current_folder_id())

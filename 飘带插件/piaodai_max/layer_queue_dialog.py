@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """飘带插件 · 多层衣摆队列独立窗口 (v2.6.2)。"""
 
+from . import mw_theme
 from .qt_compat import QtCore, QtWidgets, exec_menu, get_max_main_window
 
 _ACTIVE_LAYER_QUEUE = None
@@ -27,6 +28,15 @@ class LayerQueueDialog(QtWidgets.QDialog):
         self.setMinimumSize(450, 320)
         if main_win is not None and hasattr(main_win, "styleSheet"):
             self.setStyleSheet(main_win.styleSheet())
+            self._synced_theme_ver = mw_theme.get_theme_version()
+        else:
+            cfg = mw_theme.get_cached_theme_config()
+            self._synced_theme_ver = mw_theme.get_theme_version()
+            t_nm = mw_theme._normalize_theme_name(cfg.get("theme", mw_theme.DEFAULT_THEME_NAME))
+            c_acc = cfg.get("custom_accent")
+            f_px = int(cfg.get("font_px", 12))
+            has_bg = bool(mw_theme.resolve_theme_bg_path(t_nm, bool(cfg.get("bg_enabled", True)), str(cfg.get("custom_bg_path", "") or "")))
+            self.setStyleSheet(mw_theme._build_theme_stylesheet(t_nm, c_acc, f_px, has_bg_img=has_bg))
         self._build_ui()
         self._restore_geometry_from_cfg()
         if main_win is not None:
@@ -58,8 +68,7 @@ class LayerQueueDialog(QtWidgets.QDialog):
 
     def _restore_geometry_from_cfg(self):
         try:
-            from . import main_window as mw
-            cfg = mw._load_theme_config_from_docs()
+            cfg = mw_theme._load_theme_config_from_docs()
             geo = cfg.get("layer_queue_geo")
             if isinstance(geo, (list, tuple)) and len(geo) == 4:
                 self.setGeometry(int(geo[0]), int(geo[1]), max(400, int(geo[2])), max(300, int(geo[3])))
@@ -68,11 +77,11 @@ class LayerQueueDialog(QtWidgets.QDialog):
 
     def _save_geometry_to_cfg(self):
         try:
-            from . import main_window as mw
-            cfg = mw._load_theme_config_from_docs()
+            cfg = mw_theme._load_theme_config_from_docs()
             g = self.geometry()
             cfg["layer_queue_geo"] = [int(g.x()), int(g.y()), int(g.width()), int(g.height())]
-            mw._save_theme_config_to_docs(cfg)
+            mw_theme._save_theme_config_to_docs(cfg)
+            self._synced_theme_ver = mw_theme.get_theme_version()
         except Exception:
             pass
 
@@ -297,29 +306,53 @@ class LayerQueueDialog(QtWidgets.QDialog):
         elif chosen == act_del:
             self._call_mw("on_delete_layer_queue_item")
 
+    def _sync_theme_from_cache_if_needed(self):
+        cur_ver = mw_theme.get_theme_version()
+        if cur_ver == getattr(self, "_synced_theme_ver", -1):
+            return
+        self._synced_theme_ver = cur_ver
+        m = self._live_mw(auto_open=False)
+        if m is not None and hasattr(m, "styleSheet"):
+            self.setStyleSheet(m.styleSheet())
+        else:
+            cfg = mw_theme.get_cached_theme_config()
+            t_nm = mw_theme._normalize_theme_name(cfg.get("theme", mw_theme.DEFAULT_THEME_NAME))
+            c_acc = cfg.get("custom_accent")
+            f_px = int(cfg.get("font_px", 12))
+            has_bg = bool(mw_theme.resolve_theme_bg_path(t_nm, bool(cfg.get("bg_enabled", True)), str(cfg.get("custom_bg_path", "") or "")))
+            self.setStyleSheet(mw_theme._build_theme_stylesheet(t_nm, c_acc, f_px, has_bg_img=has_bg))
+        self.update()
+
     def paintEvent(self, event):
         try:
-            from . import main_window as mw
             m = self._live_mw(auto_open=False)
             if m is not None:
-                mw.paint_themed_background(
+                mw_theme.paint_themed_background(
                     self,
-                    theme_name=getattr(m, "_theme_name", mw.DEFAULT_THEME_NAME),
+                    theme_name=getattr(m, "_theme_name", mw_theme.DEFAULT_THEME_NAME),
                     bg_enabled=getattr(m, "_bg_enabled", True),
                     bg_opacity=getattr(m, "_bg_opacity", 0.34),
                     custom_bg_path=getattr(m, "_custom_bg_path", ""),
                 )
             else:
-                cfg = mw._load_theme_config_from_docs()
-                mw.paint_themed_background(
+                cfg = mw_theme.get_cached_theme_config()
+                mw_theme.paint_themed_background(
                     self,
-                    theme_name=cfg.get("theme", mw.DEFAULT_THEME_NAME),
+                    theme_name=cfg.get("theme", mw_theme.DEFAULT_THEME_NAME),
                     bg_enabled=bool(cfg.get("bg_enabled", True)),
                     bg_opacity=float(cfg.get("bg_opacity", 0.34)),
                     custom_bg_path=str(cfg.get("custom_bg_path", "") or ""),
                 )
         except Exception:
             super().paintEvent(event)
+
+    def changeEvent(self, event):
+        if event.type() == QtCore.QEvent.ActivationChange and self.isActiveWindow():
+            try:
+                self._sync_theme_from_cache_if_needed()
+            except Exception:
+                pass
+        super().changeEvent(event)
 
     def refresh_ui(self, select_row=None):
         m = self._live_mw(auto_open=False)
