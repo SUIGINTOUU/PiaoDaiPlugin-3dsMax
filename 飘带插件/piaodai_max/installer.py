@@ -255,7 +255,7 @@ def do_install():
     if dll_dst.is_file() and native_bridge.is_native_available():
         eng_txt = native_bridge.get_engine_label()
     elif dll_dst.is_file():
-        eng_txt = "Python 兼容核（检测到旧版 DLL，请双击「编译C++极速核_build_dll.bat」升级至 v2.6.2 C++17 极速核）"
+        eng_txt = "Python 兼容核（检测到旧版 DLL，请双击「编译C++极速核_build_dll.bat」升级至 v2.6.3 C++17 极速核）"
     else:
         eng_txt = "Python 兼容核（未检测到 piaodai_core.dll，双击「编译C++极速核_build_dll.bat」即可启用 C++17 极速核）"
     piaodai_max.show()

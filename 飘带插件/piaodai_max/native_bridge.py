@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""piaodai_max.native_bridge - C++17 极速核 ctypes 桥接层（v2.6.2：常驻线程池 + 逐节柔顺锚点引导 + 多层布面软气垫 + 原地 BVH Refit + 无缝降级）。"""
+"""piaodai_max.native_bridge - C++17 极速核 ctypes 桥接层（v2.6.3：常驻线程池 + 逐节柔顺锚点引导 + 多层布面软气垫 + 原地 BVH Refit + 无缝降级）。"""
 
 import ctypes
 import hashlib
@@ -203,7 +203,7 @@ def load_native_lib(extra_dirs=None, force_reload=False):
             lib = ctypes.CDLL(str(load_target))
             _bind_signatures(lib)
             ver = int(lib.pd_core_version())
-            if ver >= 262:
+            if ver >= 263:
                 if dir_h is not None:
                     _DLL_DIR_HANDLES.append(dir_h)
                 _LIB = lib
@@ -211,7 +211,7 @@ def load_native_lib(extra_dirs=None, force_reload=False):
                 return _LIB
             else:
                 print(
-                    "[飘带插件] 检测到旧版原生核 (ver={})，需要 v2.6.2 (ver>=262)；"
+                    "[飘带插件] 检测到旧版原生核 (ver={})，需要 v2.6.3 (ver>=263)；"
                     "已自动切换 Python 兼容核（请运行 编译C++极速核_build_dll.bat 重编 DLL）。".format(ver)
                 )
         except Exception:

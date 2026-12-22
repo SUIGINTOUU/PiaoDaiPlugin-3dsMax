@@ -536,6 +536,9 @@ def _apply_soft_anchor_residual_matching(
     side_memory=None,
     rest_clearances=None,
     hit_frames_out=None,
+    cloth_samples=None,
+    weft_pairs=None,
+    weft_strength=0.90,
 ):
     """v2.6.2 柔顺锚点 Pass 2：最小加加速度 (C2) 逐节错峰平滑补差 + 连续碰撞防穿保护。
     - 保留物理本体全部波浪、延迟与重力弧度，只在区间过渡窗内平滑分摊残余角度差；
@@ -726,6 +729,13 @@ def _apply_soft_anchor_residual_matching(
             col_sj = int(collision_cfg.get("start_joint", 1))
             col_fit = bool(collision_cfg.get("fit_rest_pose", False))
             from .collision_solver import resolve_segment_collision_ex
+            cloth_resolve_fn = None
+            if cloth_samples:
+                from .collision_solver import resolve_cloth_samples_on_chains
+                cloth_resolve_fn = resolve_cloth_samples_on_chains
+            pass2_col_cfg = dict(collision_cfg)
+            pass2_col_cfg["softness"] = col_soft
+            w_str_val = float(weft_strength) if weft_strength is not None else 0.90
 
             use_nat = bool(native_scene is not None and getattr(native_scene, "valid", False))
             for idx in modified_frames:
@@ -790,6 +800,52 @@ def _apply_soft_anchor_residual_matching(
                     cur_all[c_idx] = fc
                 if f_hit and hit_frames_out is not None:
                     hit_frames_out.add(f)
+                roots_f = [root_positions_list[c_idx][f] for c_idx in range(num_c)]
+                if weft_pairs and w_str_val > 1e-4 and (cols_f or col_floor_en):
+                    if _apply_python_weft_bridges(
+                        cur_all, roots_f, lengths_list, None, weft_pairs, cols_f,
+                        pass2_col_cfg, side_memory=side_memory, rest_clearances=rest_clearances,
+                        com_xy=com_xy, allow_relax_rest=False, weft_strength=w_str_val,
+                    ):
+                        f_hit = True
+                        if hit_frames_out is not None:
+                            hit_frames_out.add(f)
+                        if apply_bend and bend_fn is not None:
+                            for c_idx in range(num_c):
+                                fc_b = cur_all[c_idx]
+                                rels_c = rel_base_list[c_idx][f]
+                                for j in range(1, len(fc_b)):
+                                    kin_c = m_mul(rels_c[j], fc_b[j - 1])
+                                    kin_c = m_orthonormalize_frame(kin_c[0], kin_c[2])
+                                    nd_l, ns_l, was_lim = bend_fn(kin_c[2], fc_b[j][2], fc_b[j][0], max_bend_deg=max_bd)
+                                    if was_lim:
+                                        fc_b[j] = m_orthonormalize_frame(ns_l, nd_l)
+                if cloth_resolve_fn is not None and (cols_f or col_floor_en):
+                    cur_all, cloth_hit, _touched = cloth_resolve_fn(
+                        cur_all, roots_f, lengths_list, cloth_samples, cols_f,
+                        floor_enabled=col_floor_en, floor_z=col_floor_z,
+                        margin=col_margin, softness=col_soft, start_joint=col_sj,
+                        side_memory=side_memory, passes=3,
+                        floor_layer_offset=col_floor_off, floor_spread=col_floor_spr,
+                        outward_dirs=outward_dirs, rest_clearances=rest_clearances,
+                        fit_rest_pose=col_fit, com_xy=com_xy, allow_relax_rest=False,
+                        native_scene=(native_scene if can_nat_f else None),
+                    )
+                    solved_by_frame[f] = cur_all
+                    if cloth_hit:
+                        f_hit = True
+                        if hit_frames_out is not None:
+                            hit_frames_out.add(f)
+                        if apply_bend and bend_fn is not None:
+                            for c_idx in range(num_c):
+                                fc_b = cur_all[c_idx]
+                                rels_c = rel_base_list[c_idx][f]
+                                for j in range(1, len(fc_b)):
+                                    kin_c = m_mul(rels_c[j], fc_b[j - 1])
+                                    kin_c = m_orthonormalize_frame(kin_c[0], kin_c[2])
+                                    nd_l, ns_l, was_lim = bend_fn(kin_c[2], fc_b[j][2], fc_b[j][0], max_bend_deg=max_bd)
+                                    if was_lim:
+                                        fc_b[j] = m_orthonormalize_frame(ns_l, nd_l)
             if loop_mode:
                 solved_by_frame[f_last] = [list(c_f) for c_f in solved_by_frame[f_first]]
 
@@ -2007,7 +2063,6 @@ def _spring_magic_step_single_chain(
     n = len(lengths)
     first_sim_idx = 0 if affect_root else (1 if n > 1 else 0)
     n_sim = max(1, n - first_sim_idx)
-    has_anchor_steer = bool(approach_r > 1e-4 and follow_mode in ("guide_keys", "pin_ends"))
 
     col_enabled = bool(collision_cfg and collision_cfg.get("enabled", False))
     col_floor_en = bool(collision_cfg.get("floor_enabled", False)) if col_enabled else False
@@ -2079,14 +2134,6 @@ def _spring_magic_step_single_chain(
                 loop_mode=loop_mode,
                 loop_span=loop_span,
             )
-        steer_j = 0.0
-        if has_anchor_steer:
-            k_st = max(0, i - first_sim_idx)
-            u_j = (float(k_st) / float(n_sim - 1)) if n_sim > 1 else 0.0
-            r_stag = max(0.0, (approach_r - 0.16 * u_j) / max(0.25, 1.0 - 0.16 * u_j))
-            steer_j = _quintic_smooth01(r_stag)
-            if steer_j > 1e-5:
-                target_frame = m_slerp_approx(target_frame, bf[i], steer_j * 0.45)
         target_dir = target_frame[2]
         target_side = target_frame[0]
         target_tip = v_add(joint_pos, v_scale(target_dir, L))
@@ -2129,8 +2176,7 @@ def _spring_magic_step_single_chain(
             # 1. Twist-X 根硬尾软自然渐变（对齐原版 SpringMagic upSpring 梯度）
             k_sim = (i - first_sim_idx) + 1
             xsp_grad = xsp_base + (float(n_sim - k_sim) / float(n_sim)) * (1.0 - xsp_base)
-            eff_xsp = min(1.0, xsp_grad + (1.0 - xsp_grad) * steer_j * 0.16)
-            xsp_sub = _substep_rate(eff_xsp, subs)
+            xsp_sub = _substep_rate(min(1.0, xsp_grad), subs)
             rolled_side = _spring_magic_twist_first(
                 prev_dirs[i], prev_sides[i], target_dir, target_side, xsp_sub
             )
@@ -2142,7 +2188,7 @@ def _spring_magic_step_single_chain(
             lagged_tip = v_add(v_add(tip_mem[i], carry_root), glide_off)
             joint_vel = v_scale(pv_i, 0.62 ** (1.0 / float(max(1, subs)))) if pv_mag > 1e-4 else (0.0, 0.0, 0.0)
             sp_prof = apply_stiffness_profile(sp_base, stiffness_profile_id, k_sim, n_sim)
-            eff_sp = min(1.0, sp_prof + (1.0 - sp_prof) * steer_j * 0.16)
+            eff_sp = min(1.0, sp_prof)
             gp_val = max(0.0, min(1.0, float(guide_pull)))
             if gp_val > 1e-4:
                 eff_sp = min(1.0, eff_sp + (1.0 - eff_sp) * (gp_val ** 1.35) * 0.72)
@@ -2191,17 +2237,6 @@ def _spring_magic_step_single_chain(
 
             unscaled_tip = v_add(joint_pos, v_scale(unscaled_dir, L))
             cur_tip = v_add(joint_pos, v_scale(out_dir, L))
-
-            # v2.6.2 逐节错峰温和前瞻牵引（不生硬刹车、保持柔软弧线）
-            if steer_j > 1e-4:
-                exact_tip = v_add(joint_pos, v_scale(bf[i][2], L))
-                pull = _substep_rate(min(0.45, steer_j * steer_j * 0.24), subs)
-                cur_tip = v_lerp(cur_tip, exact_tip, pull)
-                st_dir = v_norm(v_sub(cur_tip, joint_pos), target_dir)
-                out_side = v_norm(vm_mul(out_side, _min_rotation_safe(out_dir, st_dir, fallback_axis=out_side)), out_side)
-                out_dir = st_dir
-                cur_tip = v_add(joint_pos, v_scale(out_dir, L))
-                unscaled_tip = v_lerp(unscaled_tip, exact_tip, pull)
 
             if gp_val > 1e-4:
                 guide_tip = v_add(joint_pos, v_scale(bf[i][2], L))
@@ -2496,13 +2531,15 @@ def _apply_python_weft_bridges(
                 new_side = v_norm(vm_mul(old_side, rot_w), old_side)
                 nf = m_orthonormalize_frame(new_side, new_dir)
                 sub_frames_all[c][j] = nf
-                states[c]["dirs"][j] = nf[2]
-                states[c]["sides"][j] = nf[0]
-                states[c]["tips"][j] = v_add(cur_j, v_scale(nf[2], L))
+                if states is not None:
+                    states[c]["dirs"][j] = nf[2]
+                    states[c]["sides"][j] = nf[0]
+                    states[c]["tips"][j] = v_add(cur_j, v_scale(nf[2], L))
             else:
-                delta_jp = v_sub(cur_j, prev_jpos[c][j])
-                if v_len(delta_jp) > 1e-5:
-                    states[c]["tips"][j] = v_add(states[c]["tips"][j], delta_jp)
+                if states is not None:
+                    delta_jp = v_sub(cur_j, prev_jpos[c][j])
+                    if v_len(delta_jp) > 1e-5:
+                        states[c]["tips"][j] = v_add(states[c]["tips"][j], delta_jp)
             cur_j = v_add(cur_j, v_scale(sub_frames_all[c][j][2], L))
     return True
 
@@ -3120,6 +3157,9 @@ def solve_spring_magic_coupled(
             side_memory=side_memory,
             rest_clearances=rest_clearances,
             hit_frames_out=hit_frames,
+            cloth_samples=(cloth_samples if use_cloth_samples else None),
+            weft_pairs=(weft_pairs if weft_pairs else None),
+            weft_strength=weft_strength,
         )
 
     if native_scene is not None:

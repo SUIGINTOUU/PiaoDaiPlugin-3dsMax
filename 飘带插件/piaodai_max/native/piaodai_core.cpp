@@ -1,4 +1,4 @@
-// piaodai_core.cpp - PiaoDaiPlugin v2.6.2 Native C++17 Collision & Physics Core
+// piaodai_core.cpp - PiaoDaiPlugin v2.6.3 Native C++17 Collision & Physics Core
 // Zero external dependencies (Pure C++17 + Win32 Persistent Thread Pool + optional AVX2/FMA).
 // Works on Windows (MSVC / MinGW-w64) & Linux (GCC / Clang).
 
@@ -60,6 +60,7 @@ public:
 
     PersistentThreadPool() {
 #ifdef _WIN32
+        InitializeCriticalSection(&dispatch_cs_);
         InitializeCriticalSection(&cs_);
         InitializeConditionVariable(&cv_work_);
         InitializeConditionVariable(&cv_done_);
@@ -92,6 +93,17 @@ public:
             fn(0, count);
             return;
         }
+#ifdef _WIN32
+        struct DispatchGuard {
+            CRITICAL_SECTION* cs;
+            explicit DispatchGuard(CRITICAL_SECTION* c) : cs(c) { EnterCriticalSection(cs); }
+            ~DispatchGuard() { LeaveCriticalSection(cs); }
+            DispatchGuard(const DispatchGuard&) = delete;
+            DispatchGuard& operator=(const DispatchGuard&) = delete;
+        } dispatch_guard(&dispatch_cs_);
+#else
+        std::lock_guard<std::mutex> dispatch_guard(dispatch_mtx_);
+#endif
         ensure_workers(k - 1);
         int actual_workers = std::min(k - 1, worker_count_);
         if (actual_workers <= 0) {
@@ -261,10 +273,12 @@ private:
     int cur_active_workers_ = 0;
     int cur_remaining_ = 0;
 #ifdef _WIN32
+    CRITICAL_SECTION dispatch_cs_;
     CRITICAL_SECTION cs_;
     CONDITION_VARIABLE cv_work_;
     CONDITION_VARIABLE cv_done_;
 #else
+    std::mutex dispatch_mtx_;
     std::mutex mtx_;
     std::condition_variable cv_work_;
     std::condition_variable cv_done_;
@@ -1842,8 +1856,7 @@ inline bool resolve_chain_self_collision_impl(
 struct SpringParams {
     double sp_base = 0.35, xsp_base = 0.35, sc_motion = 1.0, gravity = 0.0;
     int affect_root = 0, subs = 1;
-    double pin_env = 1.0, approach_r = 0.0;
-    int follow_mode_anchor = 0;
+    double pin_env = 1.0;
     double wind_strength = 0.0, wind_dir_deg = 0.0, wind_gust = 0.35, time_frame = 0.0;
     int loop_mode = 0; double loop_span = 0.0;
     int col_enabled = 0, col_floor_en = 0;
@@ -1878,7 +1891,6 @@ inline void spring_magic_step_chain_impl(
 ) {
     int first_sim_idx = prm.affect_root ? 0 : ((n > 1) ? 1 : 0);
     int n_sim = std::max(1, n - first_sim_idx);
-    bool has_anchor_steer = (prm.approach_r > 1e-4 && prm.follow_mode_anchor != 0);
     bool col_on = (prm.col_enabled != 0 && sc != nullptr);
     out_any_hit = false;
     out_max_disp = 0.0;
@@ -1906,17 +1918,6 @@ inline void spring_magic_step_chain_impl(
             target_frame = apply_rel_wind_to_frame(
                 target_frame, *rel_wind_vec, prm.wind_gust,
                 prm.pin_env, i, n, chain_idx, prm.time_frame, prm.loop_mode != 0, prm.loop_span);
-        }
-        // v2.6.2 staggered soft look-ahead steering (root leads curve, tip follows smoothly)
-        double steer_j = 0.0;
-        if (has_anchor_steer) {
-            int k_st = std::max(0, i - first_sim_idx);
-            double u_j = (n_sim > 1) ? (static_cast<double>(k_st) / static_cast<double>(n_sim - 1)) : 0.0;
-            double r_stag = std::max(0.0, (prm.approach_r - 0.16 * u_j) / std::max(0.25, 1.0 - 0.16 * u_j));
-            steer_j = quintic_smooth01(r_stag);
-            if (steer_j > 1e-5) {
-                target_frame = m_slerp_approx(target_frame, bf[i], steer_j * 0.45);
-            }
         }
         Vec3 target_dir = target_frame.r2, target_side = target_frame.r0, target_tip = joint_pos + target_dir * L;
         Vec3 joint_push{0.0, 0.0, 0.0}, joint_vel{0.0, 0.0, 0.0};
@@ -1951,7 +1952,7 @@ inline void spring_magic_step_chain_impl(
         } else {
             int k_sim = (i - first_sim_idx) + 1;
             double xsp_grad = prm.xsp_base + (static_cast<double>(n_sim - k_sim) / static_cast<double>(n_sim)) * (1.0 - prm.xsp_base);
-            double xsp_sub = substep_rate(std::min(1.0, xsp_grad + (1.0 - xsp_grad) * steer_j * 0.16), prm.subs);
+            double xsp_sub = substep_rate(std::min(1.0, xsp_grad), prm.subs);
             Vec3 rolled_side = spring_magic_twist_first(dirs[i], sides[i], target_dir, target_side, xsp_sub);
             Vec3 pv_i = vels[i];
             double pv_mag = v_len(pv_i);
@@ -1962,7 +1963,7 @@ inline void spring_magic_step_chain_impl(
             }
             Vec3 lagged_tip = tips[i] + carry_root + glide_off;
             double sp_prof = apply_stiffness_profile(prm.sp_base, prm.stiffness_profile, k_sim, n_sim);
-            double eff_sp = std::min(1.0, sp_prof + (1.0 - sp_prof) * steer_j * 0.16);
+            double eff_sp = std::min(1.0, sp_prof);
             if (prm.guide_pull > 1e-4) {
                 double gp_b = std::pow(std::min(1.0, prm.guide_pull), 1.35) * 0.72;
                 eff_sp = std::min(1.0, eff_sp + (1.0 - eff_sp) * gp_b);
@@ -2006,16 +2007,6 @@ inline void spring_magic_step_chain_impl(
             }
             Vec3 unscaled_tip = joint_pos + unscaled_dir * L;
             Vec3 cur_tip = joint_pos + out_dir * L;
-            if (steer_j > 1e-4) {
-                Vec3 exact_tip = joint_pos + bf[i].r2 * L;
-                double pull = substep_rate(std::min(0.45, steer_j * steer_j * 0.24), prm.subs);
-                cur_tip = v_lerp(cur_tip, exact_tip, pull);
-                Vec3 st_dir = v_norm(cur_tip - joint_pos, target_dir);
-                out_side = v_norm(vm_mul(out_side, min_rotation_safe(out_dir, st_dir, &out_side)), out_side);
-                out_dir = st_dir;
-                cur_tip = joint_pos + out_dir * L;
-                unscaled_tip = v_lerp(unscaled_tip, exact_tip, pull);
-            }
             if (prm.guide_pull > 1e-4) {
                 Vec3 guide_tip = joint_pos + bf[i].r2 * L;
                 double gpull = substep_rate(std::min(0.95, prm.guide_pull * 0.65), prm.subs);
@@ -2175,7 +2166,7 @@ inline bool resolve_weft_bridges_impl(
 inline void parse_params_36(const double* p, SpringParams& prm) {
     prm.sp_base = p[0]; prm.xsp_base = p[1]; prm.sc_motion = p[2]; prm.gravity = p[3];
     prm.affect_root = (p[4] > 0.5) ? 1 : 0; prm.subs = std::max(1, static_cast<int>(p[5]));
-    prm.pin_env = p[6]; prm.approach_r = p[7]; prm.follow_mode_anchor = (p[8] > 0.5) ? 1 : 0;
+    prm.pin_env = p[6]; // p[7], p[8] reserved: legacy Pass 1 anchor steer moved to Pass 2
     prm.wind_strength = p[9]; prm.wind_dir_deg = p[10]; prm.wind_gust = p[11]; prm.time_frame = p[12];
     prm.loop_mode = (p[13] > 0.5) ? 1 : 0; prm.loop_span = p[14];
     prm.col_enabled = (p[15] > 0.5) ? 1 : 0; prm.col_floor_en = (p[16] > 0.5) ? 1 : 0;
@@ -2191,7 +2182,7 @@ inline void parse_params_36(const double* p, SpringParams& prm) {
 
 } // namespace pd
 
-PD_API int pd_core_version() { return 262; }
+PD_API int pd_core_version() { return 263; }
 PD_API void pd_set_max_threads(int max_t) { pd::g_max_threads_override.store(max_t, std::memory_order_relaxed); }
 PD_API int pd_get_thread_count() { return pd::global_thread_pool().effective_threads(); }
 PD_API void* pd_scene_create() { return new pd::CollisionScene(); }

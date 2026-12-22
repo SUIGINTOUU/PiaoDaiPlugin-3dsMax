@@ -111,7 +111,7 @@ goto :verify_out
 :verify_out
 if not exist "%OUT%" goto :err_compile
 echo.
-echo [SUCCESS] Built standalone x64 DLL (pd_core_version=262):
+echo [SUCCESS] Built standalone x64 DLL (pd_core_version=263):
 echo   %OUT%
 for %%F in ("%OUT%") do echo   Size: %%~zF bytes
 echo.
