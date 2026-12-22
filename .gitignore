@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+*.lnk
+user_prefs.json
+*.zip
+*.rar
+*.obj
+*.exp
+*.lib
+*.pdb
