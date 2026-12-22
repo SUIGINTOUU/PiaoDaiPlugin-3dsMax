@@ -23,12 +23,12 @@
    - 未经用户确认，严禁修改代码；严禁夹带本批任务之外的顺手改动。
 
 2. **外合内拆 · 渐进模块化**
-   - 巨石文件（`main_window.py`、`collision_solver.py`、`wave_follow_solver.py`）按“每批抽 1~2 个高内聚叶子模块”节奏推进（如 `mw_theme.py`）。
+   - 巨石文件（`main_window.py`、`collision_solver.py`、`wave_follow_solver.py`）按“每批抽 1~2 个高内聚叶子模块”节奏推进（如 `mw_theme.py`、`mw_persistence.py`、`mw_help.py`），**严禁继续往 `main_window.py` 和 `collision_solver.py` 堆大块新功能**。
    - 叶子模块 **严禁顶层导入** `main_window.py`、`anim_library.py` 或 `layer_queue_dialog.py`，防止循环依赖。
    - `main_window.py` 必须保留并重新导出被迁走的全部原符号，保证外部模块与历史测试脚本 100% 门面兼容。
 
 3. **Git 小步存档与外部协作规范**
-   - 每次动工前先 `git status --short` 确认工作区干净；关键节点做本地小步 commit 以便 `git diff` 溯源；`.codegraph/`、`__pycache__/`、`*.pyc`、`user_prefs.json`、`*.zip`、`*.rar` 与编译中间产物严禁纳入版本跟踪。
+   - 每次动工前先 `git status --short` 确认工作区干净；**纯结构搬家与改逻辑分次提交**；**未经允许严禁执行 `git reset --hard` 或 `git clean`**；关键节点做本地小步 commit 以便 `git diff` 溯源；`.codegraph/`、`__pycache__/`、`*.pyc`、`user_prefs.json`、`*.zip`、`*.rar` 与编译中间产物严禁纳入版本跟踪。
    - 接收外部网页版/协作者产出时，只采纳接口明确的小范围改动/补丁，合入后必须完整跑通本地第一层红线门禁。
 
 4. **技术红线（绝对零容忍）**
@@ -49,7 +49,7 @@
      - 所有主题、预设、镜头记忆（`scene_configs.json`）、队列方案与动作库全部存放在用户文档 `3ds Max <年份>\PiaoDaiPlugin\` 外部目录，严禁向 `.max` 场景写入自定义属性或插件垃圾数据。
 
 5. **三层验证与反向破坏闭环（实证优先，绝不口头通过）**
-   - **第一层（< 1 秒本地门禁）**：改完代码优先运行工程根目录质检脚本（若已落地 `release_check_and_pack.py` 则直接跑它）：AST/编译、未定义/重复符号、AST 级红线零命中、MAXScript 块校验、UI 100% ToolTip 审计。**本地任何一项红灯，绝不启动 `3dsmaxbatch.exe`。**
+   - **第一层（< 1 秒本地门禁）**：改完代码优先运行工程根目录质检脚本（`python release_check_and_pack.py`，每次交付必须跑通并贴出真实终端输出）：AST/编译、未定义/重复符号、AST 级红线零命中、MAXScript 块校验、UI 100% ToolTip 审计。**本地任何一项红灯，绝不启动 `3dsmaxbatch.exe`。**
    - **第二层（合并单次真机回归 + 反向搞崩）**：`3dsmaxbatch.exe` 冷启动约 30~40 秒，应将全量功能回归、IO 零读盘计数探针与**极端反向测试**（配置 JSON 损坏/缺失、自定义背景被删、窗口宽高为 0、热重载模块）合并在单次 `3dsmaxbatch.exe` 脚本内执行；测试结束务必还原用户原 `ui_theme_config.json`。若通过 3ds Max MCP 实时探测，注意 Max 2027 安全策略会拦截文件加载型 `python.Execute`。
    - **第三层（真实截图与发版输出）**：涉及界面/视口改动须实机抓图核查效果。
 
