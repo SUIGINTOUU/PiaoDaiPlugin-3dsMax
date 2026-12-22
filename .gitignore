@@ -1,0 +1,21 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Plugin local user preferences (preserved locally on upgrade, never committed)
+**/user_prefs.json
+
+# Windows / IDE / C++ build artifacts
+*.lnk
+*.obj
+*.exp
+*.lib
+*.pdb
+*.ilk
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/
+.vs/
