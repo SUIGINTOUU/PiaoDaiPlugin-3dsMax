@@ -180,23 +180,179 @@ def _check_cross_module_imports_and_cycles(failures):
         if state.get(m, 0) == 0:
             _dfs(m, [m])
 
-    # Explicit leaf constraint on mw_theme.py
-    mw_theme_pf = PKG_DIR / "mw_theme.py"
-    if mw_theme_pf.is_file():
-        tree = ast.parse(mw_theme_pf.read_text(encoding="utf-8"), filename="mw_theme.py")
-        forbidden_mods = {"main_window", "anim_library", "layer_queue_dialog"}
+    # Explicit leaf constraint on mw_theme.py, mw_persistence.py, mw_help.py
+    forbidden_mods = {"main_window", "anim_library", "layer_queue_dialog"}
+    for leaf_name in ("mw_theme.py", "mw_persistence.py", "mw_help.py"):
+        leaf_pf = PKG_DIR / leaf_name
+        if not leaf_pf.is_file():
+            continue
+        tree = ast.parse(leaf_pf.read_text(encoding="utf-8"), filename=leaf_name)
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level == 1:
                 if node.module in forbidden_mods:
-                    failures.append(f"Leaf violation: mw_theme.py imports '{node.module}' at L{node.lineno}")
+                    failures.append(f"Leaf violation: {leaf_name} imports '{node.module}' at L{node.lineno}")
                 elif node.module is None:
                     for al in node.names:
                         if al.name in forbidden_mods:
-                            failures.append(f"Leaf violation: mw_theme.py imports '{al.name}' at L{node.lineno}")
+                            failures.append(f"Leaf violation: {leaf_name} imports '{al.name}' at L{node.lineno}")
             elif isinstance(node, ast.Import):
                 for al in node.names:
                     if any(fm in al.name.split(".") for fm in forbidden_mods):
-                        failures.append(f"Leaf violation: mw_theme.py imports '{al.name}' at L{node.lineno}")
+                        failures.append(f"Leaf violation: {leaf_name} imports '{al.name}' at L{node.lineno}")
+
+
+_BUILTINS_SET = set(dir(builtins)) | {"__file__", "__name__", "__doc__", "__package__", "__spec__", "__annotations__"}
+
+
+def _collect_assigned_names(node, out):
+    if isinstance(node, ast.Name):
+        out.add(node.id)
+    elif isinstance(node, (ast.Tuple, ast.List)):
+        for e in node.elts:
+            _collect_assigned_names(e, out)
+    elif isinstance(node, ast.Starred):
+        _collect_assigned_names(node.value, out)
+
+
+def _collect_scope_defs(stmts):
+    defs = set()
+
+    def _walk(nodes):
+        for st in nodes:
+            if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                defs.add(st.name)
+            elif isinstance(st, ast.Assign):
+                for t in st.targets:
+                    _collect_assigned_names(t, defs)
+            elif isinstance(st, (ast.AnnAssign, ast.AugAssign)):
+                _collect_assigned_names(st.target, defs)
+            elif isinstance(st, ast.Import):
+                for al in st.names:
+                    defs.add(al.asname or al.name.split(".")[0])
+            elif isinstance(st, ast.ImportFrom):
+                for al in st.names:
+                    if al.name != "*":
+                        defs.add(al.asname or al.name)
+            elif isinstance(st, (ast.For, ast.AsyncFor)):
+                _collect_assigned_names(st.target, defs)
+                _walk(st.body)
+                _walk(st.orelse)
+            elif isinstance(st, (ast.With, ast.AsyncWith)):
+                for it in st.items:
+                    if it.optional_vars is not None:
+                        _collect_assigned_names(it.optional_vars, defs)
+                _walk(st.body)
+            elif isinstance(st, (ast.If, ast.While)):
+                _walk(st.body)
+                _walk(st.orelse)
+            elif isinstance(st, ast.Try):
+                _walk(st.body)
+                _walk(st.orelse)
+                _walk(st.finalbody)
+                for h in st.handlers:
+                    if h.name:
+                        defs.add(h.name)
+                    _walk(h.body)
+
+    _walk(stmts)
+    return defs
+
+
+def _check_undefined_symbols(py_files, failures):
+    for pf in py_files:
+        tree = ast.parse(pf.read_text(encoding="utf-8"), filename=str(pf))
+        mod_defs = _collect_scope_defs(tree.body)
+
+        def _check_expr(node, env):
+            if node is None:
+                return
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                if node.id not in env and node.id not in _BUILTINS_SET:
+                    failures.append(f"Undefined symbol '{node.id}' in {pf.name}:{node.lineno}")
+                return
+            if isinstance(node, ast.Lambda):
+                l_env = set(env)
+                for a in (node.args.posonlyargs + node.args.args + node.args.kwonlyargs):
+                    l_env.add(a.arg)
+                if node.args.vararg:
+                    l_env.add(node.args.vararg.arg)
+                if node.args.kwarg:
+                    l_env.add(node.args.kwarg.arg)
+                for d in node.args.defaults + [x for x in node.args.kw_defaults if x is not None]:
+                    _check_expr(d, env)
+                _check_expr(node.body, l_env)
+                return
+            if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+                c_env = set(env)
+                for gen in node.generators:
+                    _check_expr(gen.iter, c_env)
+                    _collect_assigned_names(gen.target, c_env)
+                    for flt in gen.ifs:
+                        _check_expr(flt, c_env)
+                if isinstance(node, ast.DictComp):
+                    _check_expr(node.key, c_env)
+                    _check_expr(node.value, c_env)
+                else:
+                    _check_expr(node.elt, c_env)
+                return
+            for ch in ast.iter_child_nodes(node):
+                _check_expr(ch, env)
+
+        def _check_stmts(stmts, env):
+            for st in stmts:
+                if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    for d in st.decorator_list:
+                        _check_expr(d, env)
+                    for d in st.args.defaults + [x for x in st.args.kw_defaults if x is not None]:
+                        _check_expr(d, env)
+                    f_env = set(env)
+                    for a in (st.args.posonlyargs + st.args.args + st.args.kwonlyargs):
+                        f_env.add(a.arg)
+                    if st.args.vararg:
+                        f_env.add(st.args.vararg.arg)
+                    if st.args.kwarg:
+                        f_env.add(st.args.kwarg.arg)
+                    f_env |= _collect_scope_defs(st.body)
+                    _check_stmts(st.body, f_env)
+                elif isinstance(st, ast.ClassDef):
+                    for d in st.decorator_list:
+                        _check_expr(d, env)
+                    for b in st.bases:
+                        _check_expr(b, env)
+                    for kw in st.keywords:
+                        _check_expr(kw.value, env)
+                    c_env = set(env) | _collect_scope_defs(st.body)
+                    for item in st.body:
+                        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                            _check_stmts([item], env)
+                        else:
+                            _check_stmts([item], c_env)
+                elif isinstance(st, (ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal, ast.Pass, ast.Break, ast.Continue)):
+                    continue
+                elif isinstance(st, (ast.For, ast.AsyncFor)):
+                    _check_expr(st.iter, env)
+                    _check_stmts(st.body, env)
+                    _check_stmts(st.orelse, env)
+                elif isinstance(st, (ast.With, ast.AsyncWith)):
+                    for it in st.items:
+                        _check_expr(it.context_expr, env)
+                    _check_stmts(st.body, env)
+                elif isinstance(st, (ast.If, ast.While)):
+                    _check_expr(st.test, env)
+                    _check_stmts(st.body, env)
+                    _check_stmts(st.orelse, env)
+                elif isinstance(st, ast.Try):
+                    _check_stmts(st.body, env)
+                    _check_stmts(st.orelse, env)
+                    _check_stmts(st.finalbody, env)
+                    for h in st.handlers:
+                        if h.type:
+                            _check_expr(h.type, env)
+                        _check_stmts(h.body, env)
+                else:
+                    _check_expr(st, env)
+
+        _check_stmts(tree.body, set(mod_defs))
 
 
 def _check_qpainter_try_finally(pf, tree, failures):
@@ -413,6 +569,7 @@ def main():
 
     _check_syntax_and_compile(py_files, failures)
     _check_duplicate_defs(py_files, failures)
+    _check_undefined_symbols(py_files, failures)
     _check_cross_module_imports_and_cycles(failures)
     _check_redlines(py_files, failures)
     mxs_cnt = _check_maxscript_blocks(failures)

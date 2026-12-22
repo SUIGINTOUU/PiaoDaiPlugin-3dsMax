@@ -4,7 +4,9 @@
 from collections import OrderedDict
 import ctypes
 import json
+import os
 from pathlib import Path
+import time
 
 from .qt_compat import QtCore, QtGui
 
@@ -452,11 +454,47 @@ def get_cached_theme_config():
     return _load_theme_config_from_docs(force_reload=False)
 
 
+def _atomic_write_text(path, text, encoding="utf-8"):
+    """先写同目录临时文件并 fsync，再原子替换目标文件，防止断电/加密盘截断成 0 字节。"""
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.parent / f".{p.name}.tmp.{os.getpid()}.{time.time_ns()}"
+    try:
+        with open(tmp, "w", encoding=encoding) as f:
+            f.write(text)
+            f.flush()
+            try:
+                os.fsync(f.fileno())
+            except OSError:
+                pass
+        delays = (0.02, 0.05)
+        for attempt in range(len(delays) + 1):
+            try:
+                os.replace(str(tmp), str(p))
+                return
+            except (PermissionError, OSError):
+                if attempt >= len(delays):
+                    raise
+                time.sleep(delays[attempt])
+    except Exception:
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def atomic_write_json(path, payload):
+    """先序列化 JSON 再原子落盘，失败绝不破坏原文件且不留 .tmp 残留。"""
+    text = json.dumps(payload, indent=2, ensure_ascii=False)
+    _atomic_write_text(path, text, encoding="utf-8")
+
+
 def _save_theme_config_to_docs(cfg):
     global _THEME_CFG_CACHE, _THEME_CFG_VERSION
     path = _resolve_max_docs_theme_config_path()
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
         payload = dict(cfg) if isinstance(cfg, dict) else _default_theme_config()
         payload.setdefault("custom_themes", {})
         ct = payload.get("custom_themes")
@@ -464,7 +502,7 @@ def _save_theme_config_to_docs(cfg):
             for k, v in ct.items():
                 if isinstance(v, dict) and "bg" in v and "accent" in v:
                     THEME_PRESETS[str(k)] = v
-        path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        atomic_write_json(path, payload)
         _THEME_CFG_CACHE = dict(payload)
         _BG_PATH_CACHE.clear()
         _BG_SCALED_PIXMAP_CACHE.clear()

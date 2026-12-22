@@ -1,12 +1,12 @@
 # 飘带插件 · PiaoDaiPlugin (3ds Max 2022–2027)
 
-[![Version](https://img.shields.io/badge/version-v2.6.2-7b68ee.svg)](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/tag/v2.6.2)
+[![Version](https://img.shields.io/badge/version-v2.6.3-7b68ee.svg)](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/tag/v2.6.3)
 [![3ds Max](https://img.shields.io/badge/3ds%20Max-2022%20--%202027-0696d7.svg)](#安装方式)
 [![Core](https://img.shields.io/badge/Core-C%2B%2B17%20%2B%20Python-4d6bfe.svg)](#c17-极速核编译说明)
 
 面向 **Autodesk 3ds Max 2022–2027**（兼容 PySide2 / PySide6，支持普通 Bone、FK 控制器与 Character Studio Biped 骨骼）的骨骼飘带惯性跟随、局部蒙皮防穿模碰撞、多层衣摆自动队列、曲线精修与独立动作姿态库一站式动画插件。
 
-> **开箱即用**：直接前往 [Releases](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/latest) 下载 `PiaoDaiPlugin_v2.6.2.zip`（已内置预编译 64 位通用 x64 SSE2 C++17 极速核 `piaodai_core.dll`）。
+> **开箱即用**：直接前往 [Releases](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/latest) 下载 `PiaoDaiPlugin_v2.6.3.zip`（已内置预编译 64 位通用 x64 SSE2 C++17 极速核 `piaodai_core.dll`）。
 
 ---
 
@@ -34,7 +34,7 @@
 
 ## 安装方式
 
-1. 下载并**完整解压** [PiaoDaiPlugin_v2.6.2.zip](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/latest)（切勿在压缩软件预览窗口内直接拖动）。
+1. 下载并**完整解压** [PiaoDaiPlugin_v2.6.3.zip](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/latest)（切勿在压缩软件预览窗口内直接拖动）。
 2. **永久安装（推荐）**：将 `飘带插件/拖入3dsMax安装_PiaoDaiPlugin.ms` 直接拖入 3ds Max 视口即可自动覆盖安装并弹出主面板（升级自动保留个人偏好）。
    - 工具栏固定：`Customize → Customize User Interface → Toolbars → Category` 选择「`飘带插件`」，拖出「`飘带插件 (3ds Max)`」或「`飘带动作库`」。
 3. **便携免安装**：3ds Max 顶部菜单 `Scripting → Run Script` 运行 `飘带插件/启动飘带插件_Max.py`。
@@ -52,7 +52,10 @@
 ├── 编译C++极速核_build_dll.bat         # Windows 64-bit C++17 核心编译脚本
 ├── 使用说明.txt                        # 详细使用与更新说明
 └── piaodai_max/
-    ├── main_window.py                 # 主窗口、底栏控制台、主题与持久化
+    ├── main_window.py                 # 主窗口、底栏控制台与交互总调度
+    ├── mw_theme.py                    # 18 套主题预设、QSS 构建与零读盘背景缓存
+    ├── mw_persistence.py              # 外部 JSON 原子落盘、预设与姿态库序列化
+    ├── mw_help.py                     # 内置功能上手指南弹窗
     ├── wave_follow_solver.py          # SpringMagic / 弹簧跟随 / 柔顺锚点求解器
     ├── collision_solver.py            # 全代理体 + 局部蒙皮单面片防穿模碰撞
     ├── max_rig_adapter.py             # 3ds Max 采样/烘焙与 Biped 深度适配

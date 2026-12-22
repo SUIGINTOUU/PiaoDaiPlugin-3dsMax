@@ -230,7 +230,7 @@ def do_install():
         except Exception:
             pass
 
-    required_mods = ("mw_theme.py", "main_window.py", "anim_library.py", "bk_tools.py", "layer_queue_dialog.py", "collision_solver.py", "wave_follow_solver.py", "native_bridge.py")
+    required_mods = ("mw_theme.py", "mw_persistence.py", "mw_help.py", "main_window.py", "anim_library.py", "bk_tools.py", "layer_queue_dialog.py", "collision_solver.py", "wave_follow_solver.py", "native_bridge.py")
     missing = [m for m in required_mods if not (pkg_dst / m).is_file()]
     if missing:
         raise RuntimeError("安装校验失败，缺少核心模块：" + ", ".join(missing))

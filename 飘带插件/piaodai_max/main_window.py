@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""飘带插件 · 3ds Max 2022–2027 主面板 (v2.6.2)。"""
+"""飘带插件 · 3ds Max 2022–2027 主面板 (v2.6.3)。"""
 
 import json
 import re
@@ -60,155 +60,9 @@ if ENABLE_COLLISION:
 
 
 _ACTIVE_WINDOW = None
-_PREFS_PATH = Path(__file__).resolve().parent / "user_prefs.json"
 
 BASE_WIN_W = 528
 BASE_WIN_H = 960
-
-BUILTIN_FOLLOW_PRESETS = [
-    ("标准飘带 (默认)", {
-        "sm_spring": 0.35, "sm_xspring": 0.32, "sm_scale_motion": 1.00, "sm_subs": 2,
-        "delay": 1.65, "weight": 0.85, "stiff": 0.48, "damp": 0.66,
-        "tip": 1.32, "grav": 0.06, "stagger": 0.08, "ramp": 5.0, "end_ramp": 12.0,
-        "z_amp": 0.92, "z_trans": 0.72,
-        "spring": True, "loop": False, "root": False,
-    }),
-    ("丝绸长发 (柔顺大拖尾)", {
-        "sm_spring": 0.20, "sm_xspring": 0.22, "sm_scale_motion": 1.15, "sm_subs": 3,
-        "delay": 2.95, "weight": 0.94, "stiff": 0.28, "damp": 0.56,
-        "tip": 1.68, "grav": 0.12, "stagger": 0.20, "ramp": 6.0, "end_ramp": 14.0,
-        "z_amp": 1.12, "z_trans": 0.55,
-        "spring": True, "loop": False, "root": False,
-    }),
-    ("硬质饰带 / 盔甲挂件", {
-        "sm_spring": 0.62, "sm_xspring": 0.65, "sm_scale_motion": 0.80, "sm_subs": 2,
-        "delay": 0.75, "weight": 0.62, "stiff": 0.78, "damp": 0.84,
-        "tip": 1.06, "grav": 0.26, "stagger": 0.0, "ramp": 3.0, "end_ramp": 8.0,
-        "z_amp": 0.58, "z_trans": 0.82,
-        "spring": True, "loop": False, "root": False,
-    }),
-    ("水下 / 失重飘浮", {
-        "sm_spring": 0.14, "sm_xspring": 0.18, "sm_scale_motion": 1.25, "sm_subs": 2,
-        "delay": 4.20, "weight": 0.95, "stiff": 0.20, "damp": 0.85,
-        "tip": 1.78, "grav": -0.28, "stagger": 0.30, "ramp": 7.0, "end_ramp": 16.0,
-        "z_amp": 1.25, "z_trans": 0.42,
-        "spring": False, "loop": False, "root": False,
-    }),
-    ("走跑循环 (无缝衔接)", {
-        "sm_spring": 0.36, "sm_xspring": 0.35, "sm_scale_motion": 0.95, "sm_subs": 2,
-        "delay": 1.85, "weight": 0.82, "stiff": 0.52, "damp": 0.68,
-        "tip": 1.36, "grav": 0.10, "stagger": 0.14, "ramp": 4.0, "end_ramp": 10.0,
-        "z_amp": 0.85, "z_trans": 0.65,
-        "spring": True, "loop": True, "root": False,
-    }),
-    ("战斗挥砍 (跟手利落)", {
-        "sm_spring": 0.48, "sm_xspring": 0.45, "sm_scale_motion": 1.05, "sm_subs": 3,
-        "delay": 1.10, "weight": 0.84, "stiff": 0.68, "damp": 0.76,
-        "tip": 1.26, "grav": 0.04, "stagger": 0.10, "ramp": 3.0, "end_ramp": 8.0,
-        "z_amp": 0.88, "z_trans": 0.78,
-        "spring": True, "loop": False, "root": False,
-    }),
-    ("受击 / 落地反冲", {
-        "sm_spring": 0.26, "sm_xspring": 0.28, "sm_scale_motion": 1.20, "sm_subs": 3,
-        "delay": 2.25, "weight": 0.92, "stiff": 0.42, "damp": 0.52,
-        "tip": 1.56, "grav": 0.16, "stagger": 0.16, "ramp": 4.0, "end_ramp": 12.0,
-        "z_amp": 1.05, "z_trans": 0.68,
-        "spring": True, "loop": False, "root": False,
-    }),
-    ("裙摆防穿 (贴身稳重)", {
-        "sm_spring": 0.44, "sm_xspring": 0.50, "sm_scale_motion": 0.85, "sm_subs": 3,
-        "delay": 1.25, "weight": 0.72, "stiff": 0.62, "damp": 0.80,
-        "tip": 1.14, "grav": 0.24, "stagger": 0.06, "ramp": 4.0, "end_ramp": 10.0,
-        "z_amp": 0.62, "z_trans": 0.74,
-        "spring": True, "loop": False, "root": False,
-    }),
-    ("呼吸待机 (轻柔微动)", {
-        "sm_spring": 0.30, "sm_xspring": 0.40, "sm_scale_motion": 0.75, "sm_subs": 2,
-        "delay": 2.10, "weight": 0.50, "stiff": 0.50, "damp": 0.78,
-        "tip": 1.12, "grav": 0.08, "stagger": 0.10, "ramp": 6.0, "end_ramp": 14.0,
-        "z_amp": 0.78, "z_trans": 0.50,
-        "spring": True, "loop": True, "root": False,
-    }),
-]
-
-
-HELP_HTML_ZH_BASE = """
-<h2 style="color:#7dd3f5; margin-bottom:4px;">飘带插件 v2.6.2 · 上手指南</h2>
-<p style="color:#aeb8c4;">支持 3ds Max 2022 ~ 2027，普通 Bone、FK 控制器和 Biped (CS) 骨骼都能直接用。</p>
-<hr/>
-
-<h3 style="color:#f5c26b;">一、三步出效果</h3>
-<ol>
-  <li><b>选骨骼链</b>：在视口里选一条或多条飘带的第一节根骨，点<b>「自动拾取子链」</b>就会把整串子骨一起抓进来。</li>
-  <li><b>开实时预览</b>：点<b>「▶ 开启实时预览」</b>，直接播放时间轴或拖角色身体，飘带会边拖边动；按住底栏<b>「原画」</b>可随时对比未加飘带前的原姿态。</li>
-  <li><b>烘焙交付</b>：调顺眼了点<b>「烘焙惯性跟随到骨骼」</b>即可把旋转写进关键帧（绝不打乱位置和缩放轨道）。</li>
-</ol>
-
-<h3 style="color:#f5c26b;">二、常用页签说明</h3>
-<ul>
-  <li><b>跟随 (Follow)</b>：默认用原版手感 SpringMagic 子帧追踪，调<b>跟随硬度</b>和<b>首节摆幅</b>就能出大部分效果；动作特别快时把<b>子帧细分 (Subs)</b> 调到 2~4，弧线更圆顺。走跑循环直接勾<b>「无缝循环」</b>；需要微风可展开<b>「进阶微调」</b>调风力和风向。</li>
-  <li><b>多层衣摆队列</b>：做道袍、汉服等里外多层分片裙摆时，可点跟随页底部<b>「多层衣摆队列 ↗」</b>打开平级独立窗口（最小化或关闭主面板均不受影响），按里→中→外存好各层，点一次由里到外依次烘焙，外层会自动避开刚烘好的里层蒙皮模型。</li>
-  <li><b>造型 (Shape)</b>：拖圆盘可以快速拗出 C 弯/S 弯，拖圆盘左侧竖条只调前后、底边横条只调左右，上面框里可以直接敲度数。</li>
-  <li><b>波浪 (Wave)</b>：做风吹起伏循环，支持首帧渐入、中间手 K 对齐和多链错开。</li>
-  <li><b>曲线精修（独立页签）</b>：针对烘焙后满帧或稀疏曲线（Bone/FK 与 Biped 通用），提供 ① 总幅度 + X/Y/Z 三轴独立旋转倍率 (默认 1.0，支持压平/放大/反向) + 末梢递进 + 3D 平滑去抖（默认父骨骼局部空间，角色转身不甩炸）；② 整段重采样错帧（整体偏移 + 逐节阶梯 + 循环卷绕）；③ 默认「保原帧」三选一模式（保原帧 / 自动抽帧 / 逐帧）+ 红X/绿Y/蓝Z 色标 + ◄ ► 推拉错帧；完整接入底栏「实时预览」与「原画」对比，全面兼容 CS (Biped) 共用轨道脊椎与普通 Bone/FK。</li>
-  <li><b>动作与姿态库（顶栏「库」或独立工具栏「飘带动作库」）</b>：完全脱离主面板运行的 Studio Library 风格窗口，支持目录树、卡片尺寸调节、右键移动/复制到目录、Anim 悬停搓帧与质心镜像。</li>
-</ul>
-"""
-
-HELP_HTML_ZH_COLLISION = """
-<h3 style="color:#f5c26b;">三、防穿模（局部蒙皮 / 贴身不炸开 / 所见即所得力场）</h3>
-<ul>
-  <li><b>从骨骼抓蒙皮</b>：在碰撞页选中 CS 大腿/小腿或里裙骨骼，点<b>「+ 从骨骼抓蒙皮」</b>，即使角色模型被冻结，也能自动只截取这些骨骼驱动的局部皮肤面片当作精确变形碰撞体。</li>
-  <li><b>全 7 种代理体 + 容纳与独立边距</b>：支持球、胶囊、锥台胶囊、椭球、盒体 (OBB)、容纳套筒与单向挡板；每条碰撞体均可独立切换<b>「内凹容纳」</b>（紫色示意壳，把飘带锁在套筒/腔体内部）与<b>「独立边距」</b>。</li>
-  <li><b>紧贴初始不炸开</b>：默认勾选，第 0 帧本来就紧贴身体的裙子/衣袖不会猛地鼓包炸开，但腿踢过来时照样零穿模挡住。</li>
-  <li><b>所见即所得边距壳</b>：半透明壳画到哪，碰撞力场就只作用到哪（壳外零隐形推力）；调大<b>「软缓冲」</b>是在壳内提前柔和滑开。</li>
-  <li><b>双链中间不穿帮</b>：点<b>「拾取飘带模型 (Skin)」</b>（冻结时选着骨骼也能自动反查），两条骨链中间的布面会一起算避让；勾<b>「显布面点」</b>可直观检查采样点。</li>
-  <li><b>拖地道袍 / 汉服</b>：勾上<b>「地面防穿」</b>后会展开<b>下蹲自动外铺</b>、<b>拖地摩擦</b>和<b>分层抬高</b>，蹲下不内折、走路顺滑拖地、多层落地不叠穿。</li>
-</ul>
-"""
-
-HELP_HTML_ZH_TIPS = """
-<h3 style="color:#f5c26b;">小技巧</h3>
-<ul>
-  <li>鼠标停在任何按钮或滑块上都有白话说明；<b>双击滑块名字</b>恢复默认；<b>双击圆盘或边条</b>直接归零。</li>
-  <li>碰撞体列表、多层衣摆队列以及动作库的目录树/卡片全部支持 <b>Ctrl / Shift 多选</b>、<b>Delete 批量删除</b>与右键批量操作。</li>
-  <li><b>「无缝循环」</b>可与底栏<b>「仅首尾 / 趋近K帧」</b>同时开启，多层衣摆队列窗内也支持镜头级一键覆盖。</li>
-  <li>顶栏<b>「字」</b>可调文字大小，<b>「设」</b>可切换 16 套 AI 娘主题立绘背景（另含 2 套纯色主题）、调节可见度或自选背景图，窗口和分界线拖完会自动记住。</li>
-  <li>想做非破坏修改，可以点顶栏<b>「层」</b>展开骨骼动画层新建一层再烘焙，不满意随时删层或回 Base 层对比。</li>
-</ul>
-"""
-
-
-class HelpManualDialog(QtWidgets.QDialog):
-    """内置功能说明弹窗。"""
-
-    def __init__(self, has_collision=False, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("飘带插件 · 功能说明")
-        self.resize(510, 540)
-        lay = QtWidgets.QVBoxLayout(self)
-        lay.setContentsMargins(12, 12, 12, 10)
-
-        viewer = QtWidgets.QTextBrowser()
-        viewer.setOpenExternalLinks(False)
-        viewer.setStyleSheet(
-            "QTextBrowser { background-color: #202429; color: #dde3ea; border: 1px solid #3f454e; "
-            "border-radius: 6px; padding: 10px; line-height: 1.5; }"
-        )
-        html = HELP_HTML_ZH_BASE + (HELP_HTML_ZH_COLLISION if has_collision else "") + HELP_HTML_ZH_TIPS
-        viewer.setHtml(html)
-        lay.addWidget(viewer, 1)
-
-        btn_row = QtWidgets.QHBoxLayout()
-        btn_row.addStretch()
-        btn_ok = QtWidgets.QPushButton("关闭")
-        btn_ok.setObjectName("primaryBtn")
-        btn_ok.setMinimumWidth(72)
-        btn_ok.setToolTip("关闭当前功能上手指南窗口，返回主面板继续操作。")
-        btn_ok.clicked.connect(self.accept)
-        btn_row.addWidget(btn_ok)
-        lay.addLayout(btn_row)
-
 
 from . import mw_theme
 from .mw_theme import (
@@ -234,424 +88,42 @@ from .mw_theme import (
     resolve_theme_bg_path,
 )
 
-def _load_user_prefs():
-    try:
-        if _PREFS_PATH.is_file():
-            data = json.loads(_PREFS_PATH.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                return data
-    except Exception:
-        pass
-    try:
-        portable_path = _resolve_max_docs_preset_path().parent / "user_prefs_portable.json"
-        if portable_path.is_file():
-            data = json.loads(portable_path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                return data
-    except Exception:
-        pass
-    return {}
-
-
-def _save_user_prefs(data):
-    try:
-        _PREFS_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    except Exception:
-        pass
-
-
-def _resolve_max_docs_preset_path():
-    """定位当前 3ds Max 文档目录下的自定义预设 JSON 路径（重装插件不丢失）。"""
-    return _resolve_max_docs_plugin_dir() / "follow_presets.json"
-
-
-def _load_custom_presets_from_docs(legacy_prefs=None):
-    target = _resolve_max_docs_preset_path()
-    presets = {}
-    try:
-        if target.is_file():
-            raw = json.loads(target.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                if isinstance(raw.get("presets"), dict):
-                    presets = dict(raw["presets"])
-                else:
-                    presets = {k: v for k, v in raw.items() if isinstance(v, dict)}
-    except Exception:
-        pass
-
-    # 兼容迁移旧版 user_prefs.json 中的自定义预设
-    if isinstance(legacy_prefs, dict):
-        old_p = legacy_prefs.get("custom_follow_presets")
-        if isinstance(old_p, dict) and old_p:
-            merged = dict(old_p)
-            merged.update(presets)
-            if merged != presets:
-                presets = merged
-                _save_custom_presets_to_docs(presets)
-
-    return presets
-
-
-def _save_custom_presets_to_docs(presets):
-    target = _resolve_max_docs_preset_path()
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "version": 1,
-            "presets": dict(presets or {}),
-        }
-        target.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-        return True
-    except Exception:
-        return False
-
-
-def _resolve_max_docs_layer_queues_path():
-    """定位当前 3ds Max 文档目录下的多层衣摆队列方案 JSON 路径（跨镜头、跨重装持久保留）。"""
-    return _resolve_max_docs_preset_path().parent / "layer_queues.json"
-
-
-def _load_layer_queue_plans_from_docs():
-    target = _resolve_max_docs_layer_queues_path()
-    try:
-        if target.is_file():
-            raw = json.loads(target.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                return {str(k): v for k, v in raw.items() if isinstance(v, list)}
-    except Exception:
-        pass
-    return {}
-
-
-def _save_layer_queue_plans_to_docs(plans_dict):
-    target = _resolve_max_docs_layer_queues_path()
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(plans_dict, indent=2, ensure_ascii=False), encoding="utf-8")
-        return True
-    except Exception:
-        return False
-
-
-def _resolve_max_docs_pose_slots_path():
-    return _resolve_max_docs_preset_path().parent / "pose_slots.json"
-
-
-def _resolve_max_docs_pose_thumbs_dir():
-    return _resolve_max_docs_preset_path().parent / "pose_thumbs"
-
-
-
-def _index_to_slot_label(idx):
-    n = int(idx)
-    if n < 0:
-        n = 0
-    chars = []
-    while True:
-        chars.append(chr(ord("A") + (n % 26)))
-        n = (n // 26) - 1
-        if n < 0:
-            break
-    return "".join(reversed(chars))
-
-
-def _next_incremental_slot_id(slots):
-    used = set()
-    for k, v in (slots or {}).items():
-        if v and isinstance(v, dict) and v.get("items"):
-            used.add(str(k))
-    i = 0
-    while True:
-        cand = _index_to_slot_label(i)
-        if cand not in used:
-            return cand
-        i += 1
-
-
-def _ser_item_list(raw_items):
-    ser = []
-    for it in (raw_items or []):
-        if not isinstance(it, dict):
-            continue
-        ser.append({
-            "name": str(it.get("name", "")),
-            "handle": it.get("handle"),
-            "is_biped": bool(it.get("is_biped", False)),
-            "world_rot": [list(r) for r in (it.get("world_rot") or [])],
-            "world_pos": list(it.get("world_pos") or (0.0, 0.0, 0.0)),
-            "world_scale": list(it.get("world_scale") or (1.0, 1.0, 1.0)),
-            "local_rot": [list(r) for r in (it.get("local_rot") or [])],
-            "local_pos": list(it.get("local_pos") or (0.0, 0.0, 0.0)),
-            "bip_quat": None,
-        })
-    return ser
-
-
-def _deser_item_list(raw_items):
-    items = []
-    for it in (raw_items or []):
-        if not isinstance(it, dict):
-            continue
-        w_rot = tuple(tuple(float(v) for v in row) for row in (it.get("world_rot") or ()))
-        l_rot = tuple(tuple(float(v) for v in row) for row in (it.get("local_rot") or ()))
-        w_pos = tuple(float(v) for v in (it.get("world_pos") or (0.0, 0.0, 0.0)))[:3]
-        w_sc = tuple(float(v) for v in (it.get("world_scale") or (1.0, 1.0, 1.0)))[:3]
-        l_pos = tuple(float(v) for v in (it.get("local_pos") or (0.0, 0.0, 0.0)))[:3]
-        if len(w_rot) == 3 and len(l_rot) == 3:
-            items.append({
-                "name": str(it.get("name", "")),
-                "handle": it.get("handle"),
-                "is_biped": bool(it.get("is_biped", False)),
-                "world_rot": w_rot,
-                "world_pos": w_pos,
-                "world_scale": w_sc,
-                "local_rot": l_rot,
-                "local_pos": l_pos,
-                "bip_quat": None,
-            })
-    return items
-
-
-def _serialize_single_snap(snap):
-    if not snap or not isinstance(snap, dict):
-        return None
-    ser_items = _ser_item_list(snap.get("items"))
-    if not ser_items:
-        return None
-    kind = str(snap.get("kind") or ("anim" if (snap.get("frames") or snap.get("tracks")) else "pose"))
-    out = {
-        "kind": kind,
-        "frame": int(snap.get("frame", 0)),
-        "count": len(ser_items),
-        "items": ser_items,
-    }
-    if kind == "anim":
-        k_mode = str(snap.get("key_mode") or ("original" if snap.get("tracks") else "frame"))
-        out["key_mode"] = k_mode
-        out["start_frame"] = float(snap.get("start_frame", out["frame"]))
-        out["end_frame"] = float(snap.get("end_frame", out["frame"]))
-        out["step"] = float(snap.get("step", 1.0))
-        if k_mode == "original" and isinstance(snap.get("tracks"), list):
-            ser_tracks = []
-            tot_k = 0
-            for tr in snap["tracks"]:
-                if not isinstance(tr, dict):
-                    continue
-                s_keys = []
-                for ke in (tr.get("keys") or []):
-                    if not isinstance(ke, dict):
-                        continue
-                    s_list = _ser_item_list([ke])
-                    if s_list:
-                        sk = s_list[0]
-                        sk["offset"] = float(ke.get("offset", 0.0))
-                        if isinstance(ke.get("tangents"), dict) and ke["tangents"]:
-                            sk["tangents"] = {str(tk): [str(tv[0]), str(tv[1])] for tk, tv in ke["tangents"].items() if isinstance(tv, (list, tuple)) and len(tv) == 2}
-                        s_keys.append(sk)
-                        tot_k += 1
-                if s_keys:
-                    ser_tracks.append({
-                        "name": str(tr.get("name", "")),
-                        "handle": tr.get("handle"),
-                        "is_biped": bool(tr.get("is_biped", False)),
-                        "keys": s_keys,
-                    })
-            if ser_tracks:
-                out["tracks"] = ser_tracks
-                out["frame_count"] = int(snap.get("frame_count", len(ser_tracks)))
-                out["total_keys"] = tot_k
-        elif isinstance(snap.get("frames"), list):
-            ser_frames = []
-            for fe in snap["frames"]:
-                if isinstance(fe, dict):
-                    fi = _ser_item_list(fe.get("items"))
-                    if fi:
-                        ser_frames.append({"offset": float(fe.get("offset", 0.0)), "items": fi})
-            if ser_frames:
-                out["frames"] = ser_frames
-                out["frame_count"] = len(ser_frames)
-    if "label" in snap:
-        out["label"] = str(snap.get("label", ""))
-    if "timestamp" in snap:
-        out["timestamp"] = str(snap.get("timestamp", ""))
-    if snap.get("thumb_file"):
-        out["thumb_file"] = str(snap.get("thumb_file"))
-    return out
-
-
-def _deserialize_single_snap(snap):
-    if not isinstance(snap, dict):
-        return None
-    items = _deser_item_list(snap.get("items"))
-    if not items:
-        return None
-    kind = str(snap.get("kind") or ("anim" if (snap.get("frames") or snap.get("tracks")) else "pose"))
-    out = {
-        "kind": kind,
-        "frame": int(snap.get("frame", 0)),
-        "count": len(items),
-        "items": items,
-    }
-    if kind == "anim":
-        k_mode = str(snap.get("key_mode") or ("original" if snap.get("tracks") else "frame"))
-        out["key_mode"] = k_mode
-        out["start_frame"] = float(snap.get("start_frame", out["frame"]))
-        out["end_frame"] = float(snap.get("end_frame", out["frame"]))
-        out["step"] = float(snap.get("step", 1.0))
-        if k_mode == "original" and isinstance(snap.get("tracks"), list):
-            deser_tracks = []
-            tot_k = 0
-            for tr in snap["tracks"]:
-                if not isinstance(tr, dict):
-                    continue
-                d_keys = []
-                for ke in (tr.get("keys") or []):
-                    if not isinstance(ke, dict):
-                        continue
-                    d_list = _deser_item_list([ke])
-                    if d_list:
-                        dk = d_list[0]
-                        dk["offset"] = float(ke.get("offset", 0.0))
-                        if isinstance(ke.get("tangents"), dict) and ke["tangents"]:
-                            dk["tangents"] = {str(tk): (str(tv[0]), str(tv[1])) for tk, tv in ke["tangents"].items() if isinstance(tv, (list, tuple)) and len(tv) == 2}
-                        d_keys.append(dk)
-                        tot_k += 1
-                if d_keys:
-                    deser_tracks.append({
-                        "name": str(tr.get("name", "")),
-                        "handle": tr.get("handle"),
-                        "is_biped": bool(tr.get("is_biped", False)),
-                        "keys": d_keys,
-                    })
-            if deser_tracks:
-                out["tracks"] = deser_tracks
-                out["frame_count"] = int(snap.get("frame_count", len(deser_tracks)))
-                out["total_keys"] = tot_k
-            else:
-                out["kind"] = "pose"
-        elif isinstance(snap.get("frames"), list):
-            deser_frames = []
-            for fe in snap["frames"]:
-                if isinstance(fe, dict):
-                    fi = _deser_item_list(fe.get("items"))
-                    if fi:
-                        deser_frames.append({"offset": float(fe.get("offset", 0.0)), "items": fi})
-            if deser_frames:
-                out["frames"] = deser_frames
-                out["frame_count"] = len(deser_frames)
-            else:
-                out["kind"] = "pose"
-        else:
-            out["kind"] = "pose"
-    if "label" in snap:
-        out["label"] = str(snap.get("label", ""))
-    if "timestamp" in snap:
-        out["timestamp"] = str(snap.get("timestamp", ""))
-    if snap.get("thumb_file"):
-        _raw_tf = str(snap.get("thumb_file")).strip()
-        if (
-            _raw_tf
-            and "/" not in _raw_tf and "\\" not in _raw_tf and ".." not in _raw_tf and ":" not in _raw_tf
-            and "\x00" not in _raw_tf
-            and not any(ch in _raw_tf for ch in ('*', '?', '"', '<', '>', '|'))
-            and not any(ord(ch) < 32 for ch in _raw_tf)
-            and Path(_raw_tf).name == _raw_tf
-            and _raw_tf not in (".", "..")
-        ):
-            out["thumb_file"] = _raw_tf
-    return out
-
-
-def _serialize_pose_slots(slots):
-    out = {}
-    for sid, snap in (slots or {}).items():
-        s = _serialize_single_snap(snap)
-        if s is not None:
-            out[str(sid)] = s
-    return out
-
-
-def _serialize_slot_snapshots(slot_snapshots):
-    out = {}
-    for sid, snap_list in (slot_snapshots or {}).items():
-        if not isinstance(snap_list, list):
-            continue
-        ser_list = []
-        for s in snap_list:
-            ss = _serialize_single_snap(s)
-            if ss is not None:
-                ser_list.append(ss)
-        out[str(sid)] = ser_list
-    return out
-
-
-def _deserialize_pose_slots(raw_data):
-    base = {}
-    if not isinstance(raw_data, dict):
-        return base
-    raw_slots = raw_data.get("slots") if isinstance(raw_data.get("slots"), dict) else raw_data
-    for sid, snap in raw_slots.items():
-        d = _deserialize_single_snap(snap)
-        if d is not None:
-            base[str(sid)] = d
-    return base
-
-
-def _deserialize_slot_snapshots(raw_data):
-    out = {}
-    if not isinstance(raw_data, dict):
-        return out
-    raw_snaps = raw_data.get("slot_snapshots")
-    if not isinstance(raw_snaps, dict):
-        return out
-    for sid, snap_list in raw_snaps.items():
-        if not isinstance(snap_list, list):
-            continue
-        items = []
-        for s in snap_list:
-            d = _deserialize_single_snap(s)
-            if d is not None:
-                items.append(d)
-        out[str(sid)] = items
-    return out
-
-
-def _get_pose_slots_file_sig():
-    path = _resolve_max_docs_pose_slots_path()
-    try:
-        if path.is_file():
-            st = path.stat()
-            return (int(st.st_mtime_ns), int(st.st_size))
-    except Exception:
-        pass
-    return None
-
-
-def _load_pose_slots_and_snapshots_from_docs():
-    path = _resolve_max_docs_pose_slots_path()
-    try:
-        if path.is_file():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            return _deserialize_pose_slots(data), _deserialize_slot_snapshots(data)
-    except Exception:
-        pass
-    return {}, {}
-
-
-def _save_pose_slots_to_docs(slots, slot_snapshots=None):
-    path = _resolve_max_docs_pose_slots_path()
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "version": 2,
-            "slots": _serialize_pose_slots(slots),
-            "slot_snapshots": _serialize_slot_snapshots(slot_snapshots or {}),
-        }
-        path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-        return True
-    except Exception:
-        return False
-
+from . import mw_help
+from .mw_help import (
+    HELP_HTML_ZH_BASE,
+    HELP_HTML_ZH_COLLISION,
+    HELP_HTML_ZH_TIPS,
+    HelpManualDialog,
+)
+from . import mw_persistence
+from .mw_persistence import (
+    BUILTIN_FOLLOW_PRESETS,
+    _PREFS_PATH,
+    _deser_item_list,
+    _deserialize_pose_slots,
+    _deserialize_single_snap,
+    _deserialize_slot_snapshots,
+    _get_pose_slots_file_sig,
+    _index_to_slot_label,
+    _load_custom_presets_from_docs,
+    _load_layer_queue_plans_from_docs,
+    _load_pose_slots_and_snapshots_from_docs,
+    _load_user_prefs,
+    _next_incremental_slot_id,
+    _resolve_max_docs_layer_queues_path,
+    _resolve_max_docs_pose_slots_path,
+    _resolve_max_docs_pose_thumbs_dir,
+    _resolve_max_docs_preset_path,
+    _save_custom_presets_to_docs,
+    _save_layer_queue_plans_to_docs,
+    _save_pose_slots_to_docs,
+    _save_user_prefs,
+    _ser_item_list,
+    _serialize_pose_slots,
+    _serialize_single_snap,
+    _serialize_slot_snapshots,
+    atomic_write_json,
+)
 
 class PiaoDaiMaxWindow(QtWidgets.QDialog):
     def __init__(self, parent=None):
@@ -844,8 +316,7 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         self._save_theme_cfg_now()
         try:
             portable_path = _resolve_max_docs_preset_path().parent / "user_prefs_portable.json"
-            portable_path.parent.mkdir(parents=True, exist_ok=True)
-            portable_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+            atomic_write_json(portable_path, payload)
         except Exception:
             pass
 
@@ -3370,8 +2841,7 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
                 sorted_keys = sorted(all_cfgs.keys(), key=lambda k: int((all_cfgs[k] or {}).get("ts", 0)))
                 for old_k in sorted_keys[:-50]:
                     all_cfgs.pop(old_k, None)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(all_cfgs, indent=2, ensure_ascii=False), encoding="utf-8")
+            atomic_write_json(path, all_cfgs)
         except Exception:
             pass
 

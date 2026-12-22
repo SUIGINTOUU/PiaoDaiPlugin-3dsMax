@@ -206,12 +206,12 @@ class AnimLibraryDialog(QtWidgets.QDialog):
             pass
 
     def _thumbs_dir(self):
-        from . import main_window as mw
-        return mw._resolve_max_docs_pose_thumbs_dir()
+        from . import mw_persistence
+        return mw_persistence._resolve_max_docs_pose_thumbs_dir()
 
     def _slots_path(self):
-        from . import main_window as mw
-        return mw._resolve_max_docs_pose_slots_path()
+        from . import mw_persistence
+        return mw_persistence._resolve_max_docs_pose_slots_path()
 
     def _all_slot_ids(self):
         ids = []
@@ -222,24 +222,24 @@ class AnimLibraryDialog(QtWidgets.QDialog):
         return ids
 
     def _save_to_disk(self):
-        from . import main_window as mw
+        from . import mw_persistence
         slots = self._slots_store()
         snaps = self._snaps_store()
-        mw._save_pose_slots_to_docs(slots, snaps)
-        sig = mw._get_pose_slots_file_sig()
+        mw_persistence._save_pose_slots_to_docs(slots, snaps)
+        sig = mw_persistence._get_pose_slots_file_sig()
         self._local_sig = sig
         m = self._live_mw()
         if m is not None:
             m._pose_file_sig = sig
 
     def _sync_from_disk_if_changed(self, force=False):
-        from . import main_window as mw
-        cur_sig = mw._get_pose_slots_file_sig()
+        from . import mw_persistence
+        cur_sig = mw_persistence._get_pose_slots_file_sig()
         m = self._live_mw()
         prev_sig = getattr(m, "_pose_file_sig", self._local_sig) if m is not None else self._local_sig
         if not force and cur_sig == prev_sig:
             return False
-        slots, snaps = mw._load_pose_slots_and_snapshots_from_docs()
+        slots, snaps = mw_persistence._load_pose_slots_and_snapshots_from_docs()
         self._local_slots = slots
         self._local_snaps = snaps
         self._local_sig = cur_sig
@@ -1069,9 +1069,9 @@ class AnimLibraryDialog(QtWidgets.QDialog):
             self.lbl_status.setText("已批量删除 {} 个目录及其子目录（共 {} 条记录）。".format(len(sids), cnt_del))
 
     def _export_single_folder_zip(self, sid, out_path):
-        from . import main_window as mw
+        from . import mw_persistence
         snaps = self._snaps_store().get(sid) or []
-        payload = {"version": 2, "slot_id": sid, "items": mw._serialize_slot_snapshots({sid: snaps}).get(sid, [])}
+        payload = {"version": 2, "slot_id": sid, "items": mw_persistence._serialize_slot_snapshots({sid: snaps}).get(sid, [])}
         thumbs_dir = self._thumbs_dir()
         with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
             zf.writestr("slot.json", json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8"))
@@ -1131,7 +1131,7 @@ class AnimLibraryDialog(QtWidgets.QDialog):
             self.lbl_status.setText("批量导出目录包失败：{}".format(exc))
 
     def on_import_folder(self):
-        from . import main_window as mw
+        from . import mw_persistence
         default_dir = str(self._slots_path().parent)
         in_path, _ = QtWidgets.QFileDialog.getOpenFileName(self, "导入目录包", default_dir, "PiaoDai Slot (*.pdslot.zip *.zip)")
         if not in_path:
@@ -1153,7 +1153,7 @@ class AnimLibraryDialog(QtWidgets.QDialog):
                 imp_ms = int(time.time() * 1000)
                 deser_items = []
                 for idx_i, it in enumerate(raw_items):
-                    d = mw._deserialize_single_snap(it)
+                    d = mw_persistence._deserialize_single_snap(it)
                     if d is None:
                         continue
                     clean_fn = _sanitize_thumb_filename(d.get("thumb_file"))
