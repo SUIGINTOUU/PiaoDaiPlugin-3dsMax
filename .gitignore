@@ -9,3 +9,6 @@ user_prefs.json
 *.exp
 *.lib
 *.pdb
+*.ilk
+.codegraph/
+*.tmp
