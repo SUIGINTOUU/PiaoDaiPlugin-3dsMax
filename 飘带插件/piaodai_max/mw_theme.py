@@ -646,7 +646,7 @@ def _build_theme_stylesheet(theme_name=DEFAULT_THEME_NAME, custom_accent=None, f
     dis_bg = "#D6D8DD" if is_light else "#292929"
     dis_inp = "#ECEEF2" if is_light else "#1C1C1C"
     dis_bdr = "#C2C5CC" if is_light else "#333333"
-    dis_txt = "#9498A0" if is_light else "#6E6E6E"
+    dis_txt = "#6E737D" if is_light else "#6E6E6E"
     dis_hdl = "#B0B4BC" if is_light else "#4D4D4D"
     live_chk_bg = _hex_to_rgba(pbg, 195)
     hdr_hov = _hex_to_rgba("#000000", 22) if is_light else _hex_to_rgba("#ffffff", 22)
@@ -655,6 +655,10 @@ def _build_theme_stylesheet(theme_name=DEFAULT_THEME_NAME, custom_accent=None, f
 QDialog {{
     background-color: transparent;
     color: {txt};
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    font-size: {fp}px;
+}}
+QLabel, QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QCheckBox, QTabBar::tab, QListWidget, QTreeWidget {{
     font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
     font-size: {fp}px;
 }}

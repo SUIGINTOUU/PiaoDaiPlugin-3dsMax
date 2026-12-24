@@ -87,8 +87,22 @@ class LayerQueueDialog(QtWidgets.QDialog):
 
     def _build_ui(self):
         lay = QtWidgets.QVBoxLayout(self)
-        lay.setContentsMargins(10, 10, 10, 10)
+        lay.setContentsMargins(10, 0, 10, 10)
         lay.setSpacing(6)
+
+        hdr_w = QtWidgets.QWidget()
+        hdr_w.setFixedHeight(46)
+        hdr_lay = QtWidgets.QHBoxLayout(hdr_w)
+        hdr_lay.setContentsMargins(2, 0, 2, 0)
+        hdr_lay.setSpacing(6)
+        lbl_hdr = QtWidgets.QLabel("多层衣摆队列")
+        lbl_hdr.setObjectName("headerTitle")
+        lbl_sub = QtWidgets.QLabel("由里到外串行烘焙")
+        lbl_sub.setObjectName("headerVersion")
+        hdr_lay.addWidget(lbl_hdr)
+        hdr_lay.addWidget(lbl_sub)
+        hdr_lay.addStretch(1)
+        lay.addWidget(hdr_w)
 
         lbl_tip = QtWidgets.QLabel("从上到下(由里到外)依次烘焙；支持 Ctrl/Shift 多选批量删层/选骨/切碰撞，双击载入，右键快捷操作。")
         lbl_tip.setWordWrap(True)
@@ -333,6 +347,7 @@ class LayerQueueDialog(QtWidgets.QDialog):
                     bg_enabled=getattr(m, "_bg_enabled", True),
                     bg_opacity=getattr(m, "_bg_opacity", 0.34),
                     custom_bg_path=getattr(m, "_custom_bg_path", ""),
+                    banner_height=46,
                 )
             else:
                 cfg = mw_theme.get_cached_theme_config()
@@ -342,6 +357,7 @@ class LayerQueueDialog(QtWidgets.QDialog):
                     bg_enabled=bool(cfg.get("bg_enabled", True)),
                     bg_opacity=float(cfg.get("bg_opacity", 0.34)),
                     custom_bg_path=str(cfg.get("custom_bg_path", "") or ""),
+                    banner_height=46,
                 )
         except Exception:
             super().paintEvent(event)

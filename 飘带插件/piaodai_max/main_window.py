@@ -84,6 +84,7 @@ from .mw_theme import (
     get_cached_theme_config,
     get_theme_version,
     invalidate_theme_caches,
+    make_ui_icon,
     paint_themed_background,
     resolve_theme_bg_path,
 )
@@ -337,6 +338,8 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
             self._font_px = max(10, min(16, int(font_px)))
         has_bg = self._has_active_bg_img()
         self.setStyleSheet(_build_theme_stylesheet(self._theme_name, self._custom_accent or None, self._font_px, has_bg_img=has_bg))
+        if hasattr(self, "_refresh_header_icons"):
+            self._refresh_header_icons()
         self.update()
         if hasattr(self, "pad_c_ctrl"):
             acc = self._custom_accent or THEME_PRESETS.get(self._theme_name, THEME_PRESETS[DEFAULT_THEME_NAME])["accent"]
@@ -468,7 +471,7 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
 
     def on_open_settings_dialog(self):
         dlg = QtWidgets.QDialog(self)
-        dlg.setWindowTitle("界面主题与外观设置")
+        dlg.setWindowTitle("设置")
         dlg.setMinimumWidth(380)
         dlg.setStyleSheet(_build_theme_stylesheet(self._theme_name, self._custom_accent or None, self._font_px))
         lay = QtWidgets.QVBoxLayout(dlg)
@@ -500,7 +503,7 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
 
         row_bg1 = QtWidgets.QHBoxLayout()
         row_bg1.setSpacing(6)
-        chk_bg_en = QtWidgets.QCheckBox("显示主题立绘背景")
+        chk_bg_en = QtWidgets.QCheckBox("显示顶部立绘横幅")
         chk_bg_en.setChecked(bool(self._bg_enabled))
         chk_bg_en.setToolTip("开关面板背后的 AI 娘主题立绘背景（关闭后恢复纯净纯色暗黑/日间面板）。")
         sld_bg_op = QtWidgets.QSlider(QtCore.Qt.Horizontal)
@@ -826,22 +829,74 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         pos = self.btn_live_appearance.mapToGlobal(QtCore.QPoint(0, -82))
         exec_menu(menu, pos)
 
+    def _refresh_header_icons(self):
+        ico_col = "#222428" if self._theme_name == "浅色日间" else "#E4E4E4"
+        try:
+            dpr = float(self.devicePixelRatioF()) if hasattr(self, "devicePixelRatioF") else 1.0
+        except Exception:
+            dpr = 1.0
+        if hasattr(self, "btn_al_toggle"):
+            self.btn_al_toggle.setIcon(make_ui_icon("layers", ico_col, 14, dpr))
+        if hasattr(self, "btn_open_anim_lib"):
+            self.btn_open_anim_lib.setIcon(make_ui_icon("library", ico_col, 14, dpr))
+        if hasattr(self, "btn_settings"):
+            self.btn_settings.setIcon(make_ui_icon("settings", ico_col, 14, dpr))
+        if hasattr(self, "btn_hist_undo"):
+            self.btn_hist_undo.setIcon(make_ui_icon("undo", ico_col, 13, dpr))
+        if hasattr(self, "btn_hist_redo"):
+            self.btn_hist_redo.setIcon(make_ui_icon("redo", ico_col, 13, dpr))
+        if hasattr(self, "btn_live_toggle"):
+            is_live = bool(self.btn_live_toggle.isChecked())
+            self.btn_live_toggle.setIcon(make_ui_icon("stop" if is_live else "play", "#ffffff" if is_live else ico_col, 12, dpr))
+
     def _build_ui(self):
         self.setWindowTitle("飘带插件 v{} ({})".format(__version__, __edition__))
         outer = QtWidgets.QVBoxLayout(self)
-        outer.setContentsMargins(10, 8, 10, 8)
+        outer.setContentsMargins(10, 0, 10, 8)
         outer.setSpacing(6)
 
-        # ---- 顶部纯通用 2 排固定栏（选链 + 紧凑工具入口） ----
+        # ---- 顶部 56px 超薄渐隐立绘横幅（标题 + 极简矢量工具图标） ----
+        header_bar = QtWidgets.QWidget()
+        header_bar.setFixedHeight(56)
+        hdr_lay = QtWidgets.QHBoxLayout(header_bar)
+        hdr_lay.setContentsMargins(2, 0, 2, 0)
+        hdr_lay.setSpacing(4)
+        lbl_hdr_title = QtWidgets.QLabel("飘带插件")
+        lbl_hdr_title.setObjectName("headerTitle")
+        lbl_hdr_ver = QtWidgets.QLabel("v{}".format(__version__))
+        lbl_hdr_ver.setObjectName("headerVersion")
+        hdr_lay.addWidget(lbl_hdr_title)
+        hdr_lay.addWidget(lbl_hdr_ver)
+        hdr_lay.addStretch(1)
+
+        self.btn_al_toggle = QtWidgets.QPushButton("")
+        self.btn_al_toggle.setCheckable(True)
+        self.btn_al_toggle.setChecked(False)
+        self.btn_al_toggle.setFixedSize(30, 28)
+        self.btn_open_anim_lib = QtWidgets.QPushButton("")
+        self.btn_open_anim_lib.setFixedSize(30, 28)
+        self.btn_font_popup = QtWidgets.QPushButton("Aa")
+        self.btn_font_popup.setFixedSize(32, 28)
+        self.btn_settings = QtWidgets.QPushButton("")
+        self.btn_settings.setFixedSize(30, 28)
+        self.btn_help = QtWidgets.QPushButton("?")
+        self.btn_help.setFixedSize(28, 28)
+        for b in (self.btn_al_toggle, self.btn_open_anim_lib, self.btn_font_popup, self.btn_settings, self.btn_help):
+            b.setObjectName("headerIconBtn")
+            b.setFocusPolicy(QtCore.Qt.NoFocus)
+            b.setIconSize(QtCore.QSize(14, 14))
+            hdr_lay.addWidget(b)
+        outer.addWidget(header_bar, 0)
+
+        # ---- 顶部选链操作区（100% 纯色极简工作区） ----
         top_box = QtWidgets.QWidget()
         top_lay = QtWidgets.QVBoxLayout(top_box)
-        top_lay.setContentsMargins(0, 0, 0, 2)
+        top_lay.setContentsMargins(0, 2, 0, 2)
         top_lay.setSpacing(5)
 
         top_row1 = QtWidgets.QHBoxLayout()
         top_row1.setSpacing(5)
         self.btn_pick_sel = QtWidgets.QPushButton("拾取所选链")
-        self.btn_pick_sel.setObjectName("primaryBtn")
         self.btn_pick_auto = QtWidgets.QPushButton("自动拾取子链")
         self.btn_select_mode = QtWidgets.QPushButton("选中模式")
         self.btn_select_mode.setObjectName("liveToggle")
@@ -850,29 +905,11 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
             top_row1.addWidget(b, 1)
         top_lay.addLayout(top_row1)
 
-        top_row2 = QtWidgets.QHBoxLayout()
-        top_row2.setSpacing(4)
         self.lbl_chain = QtWidgets.QLabel()
         self.lbl_chain.setObjectName("chainBanner")
         self.lbl_chain.setWordWrap(True)
         self.lbl_chain.setToolTip("显示当前已绑定的骨骼链条数量、骨骼类型（Bone/FK 或 Biped CS）、首尾骨名与基准帧。")
-        self.btn_al_toggle = QtWidgets.QPushButton("层")
-        self.btn_al_toggle.setCheckable(True)
-        self.btn_al_toggle.setChecked(False)
-        self.btn_al_toggle.setFixedWidth(38)
-        self.btn_open_anim_lib = QtWidgets.QPushButton("库")
-        self.btn_open_anim_lib.setFixedWidth(38)
-        self.btn_font_popup = QtWidgets.QPushButton("字")
-        self.btn_font_popup.setFixedWidth(38)
-        self.btn_settings = QtWidgets.QPushButton("设")
-        self.btn_settings.setFixedWidth(38)
-        self.btn_help = QtWidgets.QPushButton("?")
-        self.btn_help.setFixedWidth(36)
-        top_row2.addWidget(self.lbl_chain, 1)
-        for b in (self.btn_al_toggle, self.btn_open_anim_lib, self.btn_font_popup, self.btn_settings, self.btn_help):
-            b.setStyleSheet("padding: 3px 2px;")
-            top_row2.addWidget(b)
-        top_lay.addLayout(top_row2)
+        top_lay.addWidget(self.lbl_chain)
         outer.addWidget(top_box, 0)
 
         # ---- 可折叠公共抽屉：骨骼动画层（由顶栏「层」按钮开关，默认隐藏 0px 占地） ----
@@ -987,13 +1024,15 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         self.cmb_bake_sparsity.setEnabled(False)
         self.cmb_bake_sparsity.setMinimumWidth(78)
         self.chk_bake_key_only.toggled.connect(self.cmb_bake_sparsity.setEnabled)
-        self.btn_hist_undo = QtWidgets.QPushButton("↶")
-        self.btn_hist_undo.setFixedWidth(34)
-        self.btn_hist_undo.setStyleSheet("padding: 2px 2px;")
+        self.btn_hist_undo = QtWidgets.QPushButton("")
+        self.btn_hist_undo.setObjectName("ghostBtn")
+        self.btn_hist_undo.setFixedSize(28, 24)
+        self.btn_hist_undo.setIconSize(QtCore.QSize(13, 13))
         self.btn_hist_undo.setEnabled(False)
-        self.btn_hist_redo = QtWidgets.QPushButton("↷")
-        self.btn_hist_redo.setFixedWidth(34)
-        self.btn_hist_redo.setStyleSheet("padding: 2px 2px;")
+        self.btn_hist_redo = QtWidgets.QPushButton("")
+        self.btn_hist_redo.setObjectName("ghostBtn")
+        self.btn_hist_redo.setFixedSize(28, 24)
+        self.btn_hist_redo.setIconSize(QtCore.QSize(13, 13))
         self.btn_hist_redo.setEnabled(False)
         footer_r1.addWidget(self.lbl_range)
         footer_r1.addWidget(self.spn_start)
@@ -1136,9 +1175,10 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
 
         footer_r3 = QtWidgets.QHBoxLayout()
         footer_r3.setSpacing(6)
-        self.btn_live_toggle = QtWidgets.QPushButton("▶ 开启实时预览")
+        self.btn_live_toggle = QtWidgets.QPushButton("开启实时预览")
         self.btn_live_toggle.setObjectName("liveToggle")
         self.btn_live_toggle.setCheckable(True)
+        self.btn_live_toggle.setIconSize(QtCore.QSize(12, 12))
         self.btn_live_toggle.setMinimumHeight(32)
         self.btn_f_bake = QtWidgets.QPushButton("烘焙惯性跟随到骨骼")
         self.btn_f_bake.setObjectName("primaryBtn")
@@ -1147,6 +1187,10 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         footer_r3.addWidget(self.btn_live_toggle, 2)
         footer_r3.addWidget(self.btn_f_bake, 3)
         footer_box.addLayout(footer_r3)
+        div_footer = QtWidgets.QFrame()
+        div_footer.setObjectName("sectionDivider")
+        div_footer.setFrameShape(QtWidgets.QFrame.HLine)
+        outer.addWidget(div_footer)
         outer.addLayout(footer_box)
 
         self.lbl_status = QtWidgets.QLabel("就绪")
@@ -1190,6 +1234,7 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         self.spn_end.valueChanged.connect(self._on_range_changed)
         self._on_live_mode_visibility()
         self._sync_preview_visibility(self.tabs.currentIndex())
+        self._refresh_header_icons()
 
     def _on_live_mode_visibility(self):
         mode_code = self.cmb_live_mode.currentData() if hasattr(self, "cmb_live_mode") else "rig"
@@ -1323,7 +1368,6 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         btn_row = QtWidgets.QHBoxLayout()
         self.btn_reset_shape = QtWidgets.QPushButton("造型参数归零")
         self.btn_key_current = QtWidgets.QPushButton("当前帧打关键帧")
-        self.btn_key_current.setObjectName("primaryBtn")
         self.btn_reset_shape.clicked.connect(self.on_reset_shape)
         self.btn_key_current.clicked.connect(self.on_key_current_frame)
         btn_row.addWidget(self.btn_reset_shape, 1)
@@ -1412,7 +1456,6 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         row = QtWidgets.QHBoxLayout()
         self.btn_w_preview = QtWidgets.QPushButton("单帧预览")
         self.btn_w_key_cur = QtWidgets.QPushButton("当前帧K帧")
-        self.btn_w_key_cur.setObjectName("primaryBtn")
         self.btn_w_preview.clicked.connect(self.on_preview_wave)
         self.btn_w_key_cur.clicked.connect(self.on_key_current_wave)
         row.addWidget(self.btn_w_preview, 1)
@@ -1594,7 +1637,7 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         self.btn_pg_clear.setStyleSheet("padding: 2px 6px;")
         self.btn_pg_clear.clicked.connect(self.on_clear_pose_guides)
         self.lbl_pg_list = QtWidgets.QLabel("未记帧")
-        self.lbl_pg_list.setStyleSheet("font-size: 11px; color: #8fa5c7;")
+        self.lbl_pg_list.setStyleSheet("font-size: 11px; color: #9A9A9A;")
         pg_row.addWidget(QtWidgets.QLabel("剪影引导:"))
         pg_row.addWidget(self.btn_pg_capture)
         pg_row.addWidget(self.btn_pg_clear)
@@ -1651,7 +1694,6 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         self.spn_part_blend_out.setValue(4)
         self.spn_part_blend_out.setSuffix("f")
         self.btn_part_bake = QtWidgets.QPushButton("局部区间无缝续烘")
-        self.btn_part_bake.setObjectName("primaryBtn")
         self.btn_part_bake.clicked.connect(self.on_bake_follow_partial)
         part_r2.addWidget(QtWidgets.QLabel("渐入:"))
         part_r2.addWidget(self.spn_part_blend_in)
@@ -1742,7 +1784,6 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         cloth_r1 = QtWidgets.QHBoxLayout()
         cloth_r1.setSpacing(5)
         self.btn_pick_cloth_mesh = QtWidgets.QPushButton("拾取飘带模型 (Skin)")
-        self.btn_pick_cloth_mesh.setObjectName("primaryBtn")
         self.btn_clear_cloth_mesh = QtWidgets.QPushButton("清除")
         self.btn_clear_cloth_mesh.setMinimumWidth(54)
         self.btn_clear_cloth_mesh.setStyleSheet("padding: 2px 6px;")
@@ -1783,9 +1824,7 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         ob_btns1 = QtWidgets.QHBoxLayout()
         ob_btns1.setSpacing(5)
         self.btn_col_add = QtWidgets.QPushButton("+ 拾取碰撞体")
-        self.btn_col_add.setObjectName("primaryBtn")
         self.btn_col_from_bones = QtWidgets.QPushButton("+ 从骨骼抓蒙皮")
-        self.btn_col_from_bones.setObjectName("primaryBtn")
         self.btn_col_add.clicked.connect(self.on_add_colliders)
         self.btn_col_from_bones.clicked.connect(self.on_add_colliders_from_bones)
         ob_btns1.addWidget(self.btn_col_add, 1)
@@ -4367,7 +4406,7 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
             lbl_nm.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
 
             lbl_badge = QtWidgets.QLabel(self._format_collider_badge(cfg))
-            lbl_badge.setStyleSheet("color: #7dd3f5; font-size: 11px;")
+            lbl_badge.setStyleSheet("color: #9A9A9A; font-size: 11px;")
             row_w._chk_en = chk_en
             row_w._badge_lbl = lbl_badge
 
@@ -5630,7 +5669,8 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
             self.btn_live_toggle.blockSignals(True)
             self.btn_live_toggle.setChecked(False)
             self.btn_live_toggle.blockSignals(False)
-            self.btn_live_toggle.setText("▶ 开启实时预览")
+            self.btn_live_toggle.setText("开启实时预览")
+            self._refresh_header_icons()
 
     def on_restore_initial_start_pose(self):
         if not self._ensure_session():
@@ -5643,7 +5683,8 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
             self._set_status("已还原至最近一次采集的基准姿态。")
 
     def on_toggle_live_preview(self, checked):
-        self.btn_live_toggle.setText("■ 停止实时预览 (运行中)" if checked else "▶ 开启实时预览")
+        self.btn_live_toggle.setText("停止实时预览 (运行中)" if checked else "开启实时预览")
+        self._refresh_header_icons()
         if not checked:
             self._idle_physics_timer.stop()
             if hasattr(self, "btn_live_hold_orig"):
@@ -5673,7 +5714,8 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
             self.btn_live_toggle.blockSignals(True)
             self.btn_live_toggle.setChecked(False)
             self.btn_live_toggle.blockSignals(False)
-            self.btn_live_toggle.setText("▶ 开启实时预览")
+            self.btn_live_toggle.setText("开启实时预览")
+            self._refresh_header_icons()
             if hasattr(self, "btn_live_hold_orig"):
                 self.btn_live_hold_orig.setEnabled(False)
             return
@@ -5872,10 +5914,7 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         self.cmb_anim_layer.blockSignals(False)
         if hasattr(self, "btn_al_toggle"):
             has_work = bool(len(self._al_scene_ids) > 1)
-            self.btn_al_toggle.setStyleSheet(
-                "padding: 3px 2px; border: 1.5px solid #3ad99c; color: #3ad99c; font-weight: bold;"
-                if has_work else "padding: 3px 2px;"
-            )
+            self.btn_al_toggle.setChecked(self.btn_al_toggle.isChecked() or has_work)
         if show_status:
             if self._al_scene_ids:
                 self._set_status("动画层已刷新：当前节点共 {} 层。".format(len(self._al_scene_ids)))

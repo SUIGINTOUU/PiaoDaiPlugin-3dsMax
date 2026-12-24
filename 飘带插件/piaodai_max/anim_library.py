@@ -322,8 +322,24 @@ class AnimLibraryDialog(QtWidgets.QDialog):
 
     def _build_ui(self):
         root = QtWidgets.QVBoxLayout(self)
-        root.setContentsMargins(10, 8, 10, 8)
+        root.setContentsMargins(10, 0, 10, 8)
         root.setSpacing(6)
+
+        hdr_w = QtWidgets.QWidget()
+        hdr_w.setFixedHeight(48)
+        hdr_lay = QtWidgets.QHBoxLayout(hdr_w)
+        hdr_lay.setContentsMargins(2, 0, 2, 0)
+        hdr_lay.setSpacing(6)
+        lbl_hdr = QtWidgets.QLabel("动作与姿态库")
+        lbl_hdr.setObjectName("headerTitle")
+        hdr_lay.addWidget(lbl_hdr)
+        hdr_lay.addStretch(1)
+        self.btn_refresh = QtWidgets.QPushButton("刷新")
+        self.btn_refresh.setObjectName("ghostBtn")
+        self.btn_refresh.setMinimumWidth(56)
+        self.btn_refresh.setToolTip("从磁盘重新同步姿态/动画库（多开 Max 窗口协作或外部改动目录后点这里刷新）。")
+        hdr_lay.addWidget(self.btn_refresh)
+        root.addWidget(hdr_w)
 
         self.splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
         self.splitter.setChildrenCollapsible(False)
@@ -337,10 +353,6 @@ class AnimLibraryDialog(QtWidgets.QDialog):
         l_hdr_row = QtWidgets.QHBoxLayout()
         l_hdr_row.addWidget(QtWidgets.QLabel("目录 / 槽位"))
         l_hdr_row.addStretch()
-        self.btn_refresh = QtWidgets.QPushButton("刷新")
-        self.btn_refresh.setMinimumWidth(56)
-        self.btn_refresh.setToolTip("从磁盘重新同步姿态/动画库（多开 Max 窗口协作或外部改动目录后点这里刷新）。")
-        l_hdr_row.addWidget(self.btn_refresh)
         l_lay.addLayout(l_hdr_row)
 
         self.tree_folders = QtWidgets.QTreeWidget()
@@ -386,7 +398,8 @@ class AnimLibraryDialog(QtWidgets.QDialog):
         top_bar = QtWidgets.QHBoxLayout()
         top_bar.setSpacing(5)
         self.edt_search = QtWidgets.QLineEdit()
-        self.edt_search.setPlaceholderText("搜索姿态 / 动画 / 选择集...")
+        self.edt_search.setMinimumWidth(145)
+        self.edt_search.setPlaceholderText("搜索姿态/动画/选择集")
         self.cmb_kind_filter = QtWidgets.QComboBox()
         self.cmb_kind_filter.addItem("全部", "all")
         self.cmb_kind_filter.addItem("姿态 (P)", "pose")
@@ -433,9 +446,7 @@ class AnimLibraryDialog(QtWidgets.QDialog):
         cap_row = QtWidgets.QHBoxLayout()
         cap_row.setSpacing(5)
         self.btn_save_pose = QtWidgets.QPushButton("+ 存姿态 (P)")
-        self.btn_save_pose.setObjectName("primaryBtn")
         self.btn_save_anim = QtWidgets.QPushButton("+ 存动画 (A)")
-        self.btn_save_anim.setObjectName("primaryBtn")
         self.btn_save_selset = QtWidgets.QPushButton("+ 存选择集 (S)")
         self.btn_del_item = QtWidgets.QPushButton("删除")
         self.btn_del_item.setMinimumWidth(58)
@@ -1765,6 +1776,7 @@ class AnimLibraryDialog(QtWidgets.QDialog):
                     bg_enabled=getattr(m, "_bg_enabled", True),
                     bg_opacity=getattr(m, "_bg_opacity", 0.34),
                     custom_bg_path=getattr(m, "_custom_bg_path", ""),
+                    banner_height=48,
                 )
             else:
                 cfg = mw_theme.get_cached_theme_config()
@@ -1774,6 +1786,7 @@ class AnimLibraryDialog(QtWidgets.QDialog):
                     bg_enabled=bool(cfg.get("bg_enabled", True)),
                     bg_opacity=float(cfg.get("bg_opacity", 0.34)),
                     custom_bg_path=str(cfg.get("custom_bg_path", "") or ""),
+                    banner_height=48,
                 )
         except Exception:
             super().paintEvent(event)
