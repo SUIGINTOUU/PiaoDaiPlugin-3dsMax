@@ -332,7 +332,8 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
             bg_opacity=self._bg_opacity,
             custom_bg_path=self._custom_bg_path,
             banner_height=56,
-            right_inset=172,
+            right_inset=0,
+            align="left",
         )
 
     def _apply_window_scale(self, font_px=None, persist=True, resize_win=False):
@@ -863,25 +864,13 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         outer.setContentsMargins(10, 0, 10, 8)
         outer.setSpacing(6)
 
-        # ---- 顶部 56px 超薄渐隐立绘横幅（标题 + 极简矢量工具图标） ----
+        # ---- 顶部 56px 超薄渐隐立绘横幅（立绘居左上，右侧无框矢量工具图标） ----
         header_bar = QtWidgets.QWidget()
         header_bar.setFixedHeight(56)
         hdr_lay = QtWidgets.QHBoxLayout(header_bar)
         hdr_lay.setContentsMargins(2, 0, 2, 0)
         hdr_lay.setSpacing(4)
-        lbl_hdr_title = QtWidgets.QLabel("飘带插件")
-        lbl_hdr_title.setObjectName("headerTitle")
-        lbl_hdr_ver = QtWidgets.QLabel("v{}".format(__version__))
-        lbl_hdr_ver.setObjectName("headerVersion")
-        hdr_lay.addWidget(lbl_hdr_title)
-        hdr_lay.addWidget(lbl_hdr_ver)
         hdr_lay.addStretch(1)
-
-        tool_cluster = QtWidgets.QWidget()
-        tool_cluster.setObjectName("headerToolCluster")
-        tc_lay = QtWidgets.QHBoxLayout(tool_cluster)
-        tc_lay.setContentsMargins(4, 2, 4, 2)
-        tc_lay.setSpacing(2)
 
         self.btn_al_toggle = QtWidgets.QPushButton("")
         self.btn_al_toggle.setCheckable(True)
@@ -899,8 +888,7 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
             b.setObjectName("headerIconBtn")
             b.setFocusPolicy(QtCore.Qt.NoFocus)
             b.setIconSize(QtCore.QSize(16, 16))
-            tc_lay.addWidget(b)
-        hdr_lay.addWidget(tool_cluster)
+            hdr_lay.addWidget(b)
         outer.addWidget(header_bar, 0)
 
         # ---- 顶部选链操作区（100% 纯色极简工作区） ----
@@ -920,11 +908,26 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
             top_row1.addWidget(b, 1)
         top_lay.addLayout(top_row1)
 
+        chain_row = QtWidgets.QHBoxLayout()
+        chain_row.setContentsMargins(0, 0, 0, 0)
+        chain_row.setSpacing(8)
         self.lbl_chain = QtWidgets.QLabel()
         self.lbl_chain.setObjectName("chainBanner")
         self.lbl_chain.setWordWrap(True)
         self.lbl_chain.setToolTip("显示当前已绑定的骨骼链条数量、骨骼类型（Bone/FK 或 Biped CS）、首尾骨名与基准帧。")
-        top_lay.addWidget(self.lbl_chain)
+        brand_w = QtWidgets.QWidget()
+        brand_lay = QtWidgets.QHBoxLayout(brand_w)
+        brand_lay.setContentsMargins(2, 0, 2, 1)
+        brand_lay.setSpacing(4)
+        lbl_hdr_title = QtWidgets.QLabel("飘带插件")
+        lbl_hdr_title.setObjectName("headerTitle")
+        lbl_hdr_ver = QtWidgets.QLabel("v{}".format(__version__))
+        lbl_hdr_ver.setObjectName("headerVersion")
+        brand_lay.addWidget(lbl_hdr_title)
+        brand_lay.addWidget(lbl_hdr_ver)
+        chain_row.addWidget(self.lbl_chain, 1)
+        chain_row.addWidget(brand_w, 0, QtCore.Qt.AlignBottom)
+        top_lay.addLayout(chain_row)
         outer.addWidget(top_box, 0)
 
         # ---- 可折叠公共抽屉：骨骼动画层（由顶栏「层」按钮开关，默认隐藏 0px 占地） ----

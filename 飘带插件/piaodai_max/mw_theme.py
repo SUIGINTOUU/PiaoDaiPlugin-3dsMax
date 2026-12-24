@@ -290,13 +290,14 @@ def _get_scaled_bg_pixmap(path_str, target_w, target_h, dpr=1.0):
     return scaled
 
 
-def _get_cached_banner_pixmap(path_str, width, banner_h, opacity, dpr=1.0, right_inset=0):
+def _get_cached_banner_pixmap(path_str, width, banner_h, opacity, dpr=1.0, right_inset=0, align="right"):
     if not path_str or width <= 2 or banner_h <= 2:
         return None
     dpr_v = max(1.0, min(4.0, float(dpr or 1.0)))
     op_v = round(max(0.05, min(0.70, float(opacity))), 2)
     ri_v = max(0, int(right_inset))
-    key = (str(path_str), int(width), int(banner_h), op_v, round(dpr_v, 2), ri_v)
+    al_v = "left" if str(align) == "left" else "right"
+    key = (str(path_str), int(width), int(banner_h), op_v, round(dpr_v, 2), ri_v, al_v)
     if key in _BG_BANNER_CACHE:
         _BG_BANNER_CACHE.move_to_end(key)
         return _BG_BANNER_CACHE[key]
@@ -338,13 +339,23 @@ def _get_cached_banner_pixmap(path_str, width, banner_h, opacity, dpr=1.0, right
         target_h = max(1, int(round(ph * 1.12)))
         art_pm = cropped.scaledToHeight(target_h, QtCore.Qt.SmoothTransformation)
         art_w_logical = float(art_pm.width()) / dpr_v
-        draw_x = max(80.0, float(width) - art_w_logical - float(ri_v) - 6.0)
+        if al_v == "left":
+            draw_x = 4.0
+        else:
+            draw_x = max(80.0, float(width) - art_w_logical - float(ri_v) - 6.0)
         draw_y = 0.0
     else:
-        max_art_w = max(1, int(round(float(width) * 0.58 * dpr_v)))
-        art_pm = pm.scaled(max_art_w, ph, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
-        art_w_logical = min(float(width) * 0.58, float(art_pm.width()) / dpr_v)
-        draw_x = max(80.0, float(width) - art_w_logical - float(ri_v))
+        if al_v == "left":
+            max_w_log = min(float(width) * 0.56, max(120.0, float(width) - 190.0))
+            max_art_w = max(1, int(round(max_w_log * dpr_v)))
+            art_pm = pm.scaled(max_art_w, ph, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
+            art_w_logical = min(max_w_log, float(art_pm.width()) / dpr_v)
+            draw_x = 0.0
+        else:
+            max_art_w = max(1, int(round(float(width) * 0.58 * dpr_v)))
+            art_pm = pm.scaled(max_art_w, ph, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
+            art_w_logical = min(float(width) * 0.58, float(art_pm.width()) / dpr_v)
+            draw_x = max(80.0, float(width) - art_w_logical - float(ri_v))
         draw_y = 0.0
 
     eff_op = min(0.92, max(0.12, op_v * 1.75))
@@ -355,16 +366,24 @@ def _get_cached_banner_pixmap(path_str, width, banner_h, opacity, dpr=1.0, right
         bp.drawPixmap(QtCore.QPointF(draw_x, draw_y), art_pm)
         bp.setOpacity(1.0)
         bp.setCompositionMode(QtGui.QPainter.CompositionMode_DestinationIn)
-        fade_left = max(0.0, draw_x)
-        fade_right = min(float(width), draw_x + art_w_logical)
-        grad = QtGui.QLinearGradient(fade_left, 0.0, max(fade_left + 24.0, fade_right), 0.0)
-        grad.setColorAt(0.0, QtGui.QColor(0, 0, 0, 0))
-        grad.setColorAt(0.38, QtGui.QColor(0, 0, 0, 235))
-        if ri_v > 0:
-            grad.setColorAt(0.78, QtGui.QColor(0, 0, 0, 255))
-            grad.setColorAt(1.0, QtGui.QColor(0, 0, 0, 110))
+        if al_v == "left":
+            fade_left = max(0.0, draw_x)
+            fade_right = min(float(width), draw_x + art_w_logical)
+            grad = QtGui.QLinearGradient(fade_left, 0.0, max(fade_left + 24.0, fade_right), 0.0)
+            grad.setColorAt(0.0, QtGui.QColor(0, 0, 0, 255))
+            grad.setColorAt(0.55, QtGui.QColor(0, 0, 0, 240))
+            grad.setColorAt(1.0, QtGui.QColor(0, 0, 0, 0))
         else:
-            grad.setColorAt(1.0, QtGui.QColor(0, 0, 0, 255))
+            fade_left = max(0.0, draw_x)
+            fade_right = min(float(width), draw_x + art_w_logical)
+            grad = QtGui.QLinearGradient(fade_left, 0.0, max(fade_left + 24.0, fade_right), 0.0)
+            grad.setColorAt(0.0, QtGui.QColor(0, 0, 0, 0))
+            grad.setColorAt(0.38, QtGui.QColor(0, 0, 0, 235))
+            if ri_v > 0:
+                grad.setColorAt(0.78, QtGui.QColor(0, 0, 0, 255))
+                grad.setColorAt(1.0, QtGui.QColor(0, 0, 0, 110))
+            else:
+                grad.setColorAt(1.0, QtGui.QColor(0, 0, 0, 255))
         bp.fillRect(QtCore.QRectF(0.0, 0.0, float(width), float(banner_h)), grad)
     finally:
         bp.end()
@@ -375,7 +394,7 @@ def _get_cached_banner_pixmap(path_str, width, banner_h, opacity, dpr=1.0, right
     return out
 
 
-def paint_themed_background(widget, theme_name=DEFAULT_THEME_NAME, bg_enabled=True, bg_opacity=0.34, custom_bg_path="", banner_height=56, right_inset=0):
+def paint_themed_background(widget, theme_name=DEFAULT_THEME_NAME, bg_enabled=True, bg_opacity=0.34, custom_bg_path="", banner_height=56, right_inset=0, align="right"):
     """在主窗口/子窗口顶部绘制超薄渐隐立绘横幅，下方保持 100% 纯中性色极简工作区（零读盘）。"""
     if widget is None:
         return
@@ -397,7 +416,8 @@ def paint_themed_background(widget, theme_name=DEFAULT_THEME_NAME, bg_enabled=Tr
         if bh > 0:
             p.fillRect(0, 0, w, bh, hdr_col)
             if tn != "浅色日间":
-                wash = QtGui.QRadialGradient(float(w) * 0.85, float(bh) * 0.5, float(max(w, bh)) * 0.55)
+                wash_x = float(w) * (0.14 if str(align) == "left" else 0.85)
+                wash = QtGui.QRadialGradient(wash_x, float(bh) * 0.5, float(max(w, bh)) * 0.55)
                 w0 = QtGui.QColor(acc_col)
                 w0.setAlpha(32)
                 w1 = QtGui.QColor(acc_col)
@@ -408,7 +428,7 @@ def paint_themed_background(widget, theme_name=DEFAULT_THEME_NAME, bg_enabled=Tr
             bg_path = resolve_theme_bg_path(tn, bg_enabled=bg_enabled, custom_bg_path=custom_bg_path)
             if bg_path:
                 dpr = float(widget.devicePixelRatioF()) if hasattr(widget, "devicePixelRatioF") else 1.0
-                banner_pm = _get_cached_banner_pixmap(bg_path, w, bh, bg_opacity, dpr=dpr, right_inset=right_inset)
+                banner_pm = _get_cached_banner_pixmap(bg_path, w, bh, bg_opacity, dpr=dpr, right_inset=right_inset, align=align)
                 if banner_pm is not None and not banner_pm.isNull():
                     p.drawPixmap(0, 0, banner_pm)
             p.setPen(QtGui.QPen(bdr_col, 1.0))
@@ -716,11 +736,6 @@ QDialog {{
 QDialog#PiaoDaiMaxMainWindow, QDialog#PiaoDaiAnimLibraryWindow, QDialog#PiaoDaiLayerQueueWindow {{
     background-color: transparent;
 }}
-QWidget#headerToolCluster {{
-    background-color: {hdr_capsule};
-    border: 1px solid {bdr};
-    border-radius: 4px;
-}}
 QLabel, QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QCheckBox, QTabBar::tab, QListWidget, QTreeWidget {{
     font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
     font-size: {fp}px;
@@ -731,7 +746,7 @@ QScrollArea, QWidget#scrollContent, QScrollArea > QWidget > QWidget {{
 }}
 QLabel#headerTitle {{
     color: {txt};
-    font-size: {fp + 2}px;
+    font-size: {fp + 1}px;
     font-weight: 700;
     background: transparent;
 }}
