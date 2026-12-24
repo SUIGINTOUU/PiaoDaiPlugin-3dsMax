@@ -1,12 +1,12 @@
 # 飘带插件 · PiaoDaiPlugin (3ds Max 2022–2027)
 
-[![Version](https://img.shields.io/badge/version-v2.6.3-7b68ee.svg)](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/tag/v2.6.3)
+[![Version](https://img.shields.io/badge/version-v2.6.4-7b68ee.svg)](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/tag/v2.6.4)
 [![3ds Max](https://img.shields.io/badge/3ds%20Max-2022%20--%202027-0696d7.svg)](#安装方式)
 [![Core](https://img.shields.io/badge/Core-C%2B%2B17%20%2B%20Python-4d6bfe.svg)](#c17-原生核编译说明)
 
 面向 **Autodesk 3ds Max 2022–2027**（兼容 PySide2 / PySide6，支持普通 Bone、FK 控制器与 Character Studio Biped 骨骼）的骨骼飘带惯性跟随、局部蒙皮防穿模碰撞、多层衣摆队列、曲线精修与独立动作姿态库插件。
 
-> **开箱即用**：前往 [Releases](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/latest) 下载 `PiaoDaiPlugin_v2.6.3.zip`（已内置预编译 64 位通用 x64 SSE2 原生核 `piaodai_core.dll`，`ver=263`）。
+> **开箱即用**：前往 [Releases](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/latest) 下载 `PiaoDaiPlugin_v2.6.4.zip`（已内置预编译 64 位通用 x64 SSE2 原生核 `piaodai_core.dll`，`ver=263`）。
 
 ---
 
@@ -15,6 +15,14 @@
 | 跟随解算（主面板） | 碰撞与防穿模（主面板） | 独立动作与姿态库 |
 | :---: | :---: | :---: |
 | ![跟随解算](docs/screenshots/ui_follow.png) | ![碰撞与防穿模](docs/screenshots/ui_collision.png) | ![动作与姿态库](docs/screenshots/ui_anim_library.png) |
+
+---
+
+## v2.6.4 更新日志
+
+- **极简工业风 UI 改版**：机身统一为中性深灰，去掉厚重边框套娃与多余彩色按钮，只保留单一低饱和主题强调色用于主执行按钮、激活页签与滑块。
+- **顶部超薄渐隐立绘横幅**：立绘移至顶栏左上角向右平滑渐隐，下方 100% 为纯色操作区；顶栏右侧改为无框单色矢量图标（动画层 / 动作库 / 字号 / 齿轮设置 / ?）。
+- **全控件配色统一**：列表/目录树选中态、勾选框、C/S 弯圆盘横纵双滑块统一跟随主题强调色，消除系统原生蓝色高亮；同步修好浅色日间主题下设置弹窗与 2D 圆盘的明暗适配。
 
 ---
 
@@ -42,7 +50,7 @@
 
 ## 安装方式
 
-1. 下载并**完整解压** [PiaoDaiPlugin_v2.6.3.zip](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/latest)（不要在压缩软件预览窗口内直接拖动）。
+1. 下载并**完整解压** [PiaoDaiPlugin_v2.6.4.zip](https://github.com/SUIGINTOUU/PiaoDaiPlugin-3dsMax/releases/latest)（不要在压缩软件预览窗口内直接拖动）。
 2. **永久安装（推荐）**：将 `飘带插件/拖入3dsMax安装_PiaoDaiPlugin.ms` 拖入 3ds Max 视口即可自动安装并打开面板（升级会保留个人偏好）。
    - 工具栏固定：`Customize → Customize User Interface → Toolbars → Category` 选择「`飘带插件`」，拖出「`飘带插件 (3ds Max)`」或「`飘带动作库`」。
 3. **便携免安装**：3ds Max 顶部菜单 `Scripting → Run Script` 运行 `飘带插件/启动飘带插件_Max.py`。

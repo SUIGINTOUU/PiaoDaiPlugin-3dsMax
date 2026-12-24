@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""飘带插件 · 3ds Max 2022–2027 主面板 (v2.6.3)。"""
+"""飘带插件 · 3ds Max 2022–2027 主面板 (v2.6.4)。"""
 
 import json
 import re

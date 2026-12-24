@@ -15,7 +15,7 @@ for %%A in (%*) do (
 )
 
 echo ============================================================
-echo   PiaoDaiPlugin v2.6.3 - Build Native C++17 Core DLL (x64)
+echo   PiaoDaiPlugin v2.6.4 - Build Native C++17 Core DLL (x64)
 echo ============================================================
 echo SRC: %SRC%
 echo OUT: %OUT%

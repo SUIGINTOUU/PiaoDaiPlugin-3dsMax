@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""飘带插件 · 多层衣摆队列独立窗口 (v2.6.3)。"""
+"""飘带插件 · 多层衣摆队列独立窗口 (v2.6.4)。"""
 
 from . import mw_theme
 from .qt_compat import QtCore, QtWidgets, exec_menu, get_max_main_window

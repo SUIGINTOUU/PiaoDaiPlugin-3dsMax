@@ -1,4 +1,4 @@
-﻿-- 飘带插件 v2.6.3 · 拖入 3ds Max 视口卸载脚本
+﻿-- 飘带插件 v2.6.4 · 拖入 3ds Max 视口卸载脚本
 (
     local thisFile = getSourceFileName()
     if thisFile == undefined or thisFile == "" then (
