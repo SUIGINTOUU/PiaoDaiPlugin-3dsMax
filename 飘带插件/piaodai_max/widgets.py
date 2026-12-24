@@ -154,11 +154,11 @@ class Interactive2DPad(QtWidgets.QWidget):
             cx, cy = rect.center().x(), rect.center().y()
             half = rect.width() * 0.5
 
-            painter.setPen(QtGui.QPen(QtGui.QColor("#4a5058"), 1.2))
-            painter.setBrush(QtGui.QColor("#262a2f"))
-            painter.drawRoundedRect(rect, 8, 8)
+            painter.setPen(QtGui.QPen(QtGui.QColor("#3A3A3A"), 1.0))
+            painter.setBrush(QtGui.QColor("#1E1E1E"))
+            painter.drawRoundedRect(rect, 3, 3)
 
-            grid_pen = QtGui.QPen(QtGui.QColor("#383e46"), 1.0, QtCore.Qt.DashLine)
+            grid_pen = QtGui.QPen(QtGui.QColor("#2E2E2E"), 1.0, QtCore.Qt.DashLine)
             painter.setPen(grid_pen)
             painter.drawEllipse(QtCore.QPointF(cx, cy), half * 0.5, half * 0.5)
             painter.drawLine(QtCore.QPointF(rect.left() + 4, cy), QtCore.QPointF(rect.right() - 4, cy))
@@ -485,11 +485,11 @@ class ChainPreviewWidget(QtWidgets.QWidget):
 
             num_c = len(self._chains_points)
             for idx, rect in enumerate(rects):
-                painter.setPen(QtGui.QPen(QtGui.QColor("#444a52"), 1.0))
-                painter.setBrush(QtGui.QColor("#202429"))
-                painter.drawRoundedRect(rect, 6, 6)
+                painter.setPen(QtGui.QPen(QtGui.QColor("#3A3A3A"), 1.0))
+                painter.setBrush(QtGui.QColor("#1E1E1E"))
+                painter.drawRoundedRect(rect, 3, 3)
 
-                painter.setPen(QtGui.QPen(QtGui.QColor("#323840"), 1.0, QtCore.Qt.DotLine))
+                painter.setPen(QtGui.QPen(QtGui.QColor("#2E2E2E"), 1.0, QtCore.Qt.DotLine))
                 base_x = rect.center().x()
                 base_y = rect.bottom() - 15
                 top_y = rect.top() + 19
@@ -805,7 +805,7 @@ class RgbColorWheelWidget(QtWidgets.QWidget):
                 painter.setBrush(QtGui.QColor(0, 0, 0, int(round((1.0 - self._v) * 255.0))))
                 painter.drawEllipse(w_rect.adjusted(1.5, 1.5, -1.5, -1.5))
 
-            painter.setPen(QtGui.QPen(QtGui.QColor("#525a65"), 1.4))
+            painter.setPen(QtGui.QPen(QtGui.QColor("#3A3A3A"), 1.2))
             painter.setBrush(QtCore.Qt.NoBrush)
             painter.drawEllipse(w_rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
@@ -822,7 +822,7 @@ class RgbColorWheelWidget(QtWidgets.QWidget):
             grad = QtGui.QLinearGradient(b_rect.topLeft(), b_rect.bottomLeft())
             grad.setColorAt(0.0, QtGui.QColor(*top_rgb))
             grad.setColorAt(1.0, QtGui.QColor(0, 0, 0))
-            painter.setPen(QtGui.QPen(QtGui.QColor("#525a65"), 1.2))
+            painter.setPen(QtGui.QPen(QtGui.QColor("#3A3A3A"), 1.0))
             painter.setBrush(grad)
             painter.drawRoundedRect(b_rect, 4, 4)
 
