@@ -32,6 +32,7 @@ class Interactive2DPad(QtWidgets.QWidget):
         self._drag_origin = None
         self._start_xy = (0.0, 0.0)
         self._pad_mode = "none"
+        self._light_mode = False
         self.setMinimumSize(136, 136)
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
         self.setCursor(QtCore.Qt.CrossCursor)
@@ -39,6 +40,10 @@ class Interactive2DPad(QtWidgets.QWidget):
             "按住左键直接拖：上下控前后弯、左右控左右弯。\n"
             "Shift 吸附 45° | Ctrl 慢速微调 | 双击归零"
         )
+
+    def set_light_mode(self, is_light):
+        self._light_mode = bool(is_light)
+        self.update()
 
     def set_pad_mode(self, mode):
         if mode in ("none", "quad4", "oct8", "fine"):
@@ -154,17 +159,18 @@ class Interactive2DPad(QtWidgets.QWidget):
             cx, cy = rect.center().x(), rect.center().y()
             half = rect.width() * 0.5
 
-            painter.setPen(QtGui.QPen(QtGui.QColor("#3A3A3A"), 1.0))
-            painter.setBrush(QtGui.QColor("#1E1E1E"))
+            is_l = getattr(self, "_light_mode", False)
+            painter.setPen(QtGui.QPen(QtGui.QColor("#C4C6CC" if is_l else "#3A3A3A"), 1.0))
+            painter.setBrush(QtGui.QColor("#FFFFFF" if is_l else "#1E1E1E"))
             painter.drawRoundedRect(rect, 3, 3)
 
-            grid_pen = QtGui.QPen(QtGui.QColor("#2E2E2E"), 1.0, QtCore.Qt.DashLine)
+            grid_pen = QtGui.QPen(QtGui.QColor("#DDE0E5" if is_l else "#2E2E2E"), 1.0, QtCore.Qt.DashLine)
             painter.setPen(grid_pen)
             painter.drawEllipse(QtCore.QPointF(cx, cy), half * 0.5, half * 0.5)
             painter.drawLine(QtCore.QPointF(rect.left() + 4, cy), QtCore.QPointF(rect.right() - 4, cy))
             painter.drawLine(QtCore.QPointF(cx, rect.top() + 4), QtCore.QPointF(cx, rect.bottom() - 4))
 
-            painter.setPen(QtGui.QColor("#9aa3ad"))
+            painter.setPen(QtGui.QColor("#5A606B" if is_l else "#9aa3ad"))
             font = painter.font()
             font.setPointSize(8)
             painter.setFont(font)
@@ -423,6 +429,9 @@ class BendPadControl(QtWidgets.QWidget):
         self.pad.accent = QtGui.QColor(color_hex)
         self.pad.update()
 
+    def set_light_mode(self, is_light):
+        self.pad.set_light_mode(is_light)
+
 
 class ChainPreviewWidget(QtWidgets.QWidget):
     """双视图方形实时轮廓预览（支持单链与多条子链同时绘制：左=前后侧视 YZ；右=左右顶视 XZ，1:1 正方形大视图）。"""
@@ -431,11 +440,16 @@ class ChainPreviewWidget(QtWidgets.QWidget):
         super().__init__(parent)
         self._chains_points = [[(0.0, 0.0, i / 6.0) for i in range(7)]]
         self._labels = ("前后视图 (FB)", "左右视图 (Side)")
+        self._light_mode = False
         self.setMinimumHeight(110)
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
 
     def sizeHint(self):
         return QtCore.QSize(440, 212)
+
+    def set_light_mode(self, is_light):
+        self._light_mode = bool(is_light)
+        self.update()
 
     def set_labels(self, left_label, right_label):
         self._labels = (left_label, right_label)
@@ -483,13 +497,14 @@ class ChainPreviewWidget(QtWidgets.QWidget):
                 if total_len > scale_ref:
                     scale_ref = total_len
 
+            is_l = getattr(self, "_light_mode", False)
             num_c = len(self._chains_points)
             for idx, rect in enumerate(rects):
-                painter.setPen(QtGui.QPen(QtGui.QColor("#3A3A3A"), 1.0))
-                painter.setBrush(QtGui.QColor("#1E1E1E"))
+                painter.setPen(QtGui.QPen(QtGui.QColor("#C4C6CC" if is_l else "#3A3A3A"), 1.0))
+                painter.setBrush(QtGui.QColor("#FFFFFF" if is_l else "#1E1E1E"))
                 painter.drawRoundedRect(rect, 3, 3)
 
-                painter.setPen(QtGui.QPen(QtGui.QColor("#2E2E2E"), 1.0, QtCore.Qt.DotLine))
+                painter.setPen(QtGui.QPen(QtGui.QColor("#DDE0E5" if is_l else "#2E2E2E"), 1.0, QtCore.Qt.DotLine))
                 base_x = rect.center().x()
                 base_y = rect.bottom() - 15
                 top_y = rect.top() + 19
@@ -520,7 +535,7 @@ class ChainPreviewWidget(QtWidgets.QWidget):
                     painter.setPen(QtCore.Qt.NoPen)
                     for i, qp in enumerate(qpts):
                         if i == 0:
-                            painter.setBrush(QtGui.QColor("#ffffff"))
+                            painter.setBrush(QtGui.QColor("#222428" if is_l else "#ffffff"))
                             painter.drawEllipse(qp, 3.3, 3.3)
                         elif i == len(qpts) - 1:
                             painter.setBrush(QtGui.QColor("#ffcf56"))
@@ -529,7 +544,7 @@ class ChainPreviewWidget(QtWidgets.QWidget):
                             painter.setBrush(curve_color)
                             painter.drawEllipse(qp, 2.2, 2.2)
 
-                painter.setPen(QtGui.QColor("#8d96a0"))
+                painter.setPen(QtGui.QColor("#5A606B" if is_l else "#8d96a0"))
                 font = painter.font()
                 font.setPointSize(8)
                 painter.setFont(font)

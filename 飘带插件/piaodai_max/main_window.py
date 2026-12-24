@@ -331,6 +331,8 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
             bg_enabled=self._bg_enabled,
             bg_opacity=self._bg_opacity,
             custom_bg_path=self._custom_bg_path,
+            banner_height=56,
+            right_inset=172,
         )
 
     def _apply_window_scale(self, font_px=None, persist=True, resize_win=False):
@@ -341,9 +343,15 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         if hasattr(self, "_refresh_header_icons"):
             self._refresh_header_icons()
         self.update()
+        is_l = (self._theme_name == "浅色日间")
         if hasattr(self, "pad_c_ctrl"):
             acc = self._custom_accent or THEME_PRESETS.get(self._theme_name, THEME_PRESETS[DEFAULT_THEME_NAME])["accent"]
             self.pad_c_ctrl.set_accent(acc)
+            self.pad_c_ctrl.set_light_mode(is_l)
+        if hasattr(self, "pad_s_ctrl"):
+            self.pad_s_ctrl.set_light_mode(is_l)
+        if hasattr(self, "preview"):
+            self.preview.set_light_mode(is_l)
         elif hasattr(self, "pad_c"):
             acc = self._custom_accent or THEME_PRESETS.get(self._theme_name, THEME_PRESETS[DEFAULT_THEME_NAME])["accent"]
             self.pad_c.accent = QtGui.QColor(acc)
@@ -836,11 +844,11 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         except Exception:
             dpr = 1.0
         if hasattr(self, "btn_al_toggle"):
-            self.btn_al_toggle.setIcon(make_ui_icon("layers", ico_col, 14, dpr))
+            self.btn_al_toggle.setIcon(make_ui_icon("layers", ico_col, 16, dpr))
         if hasattr(self, "btn_open_anim_lib"):
-            self.btn_open_anim_lib.setIcon(make_ui_icon("library", ico_col, 14, dpr))
+            self.btn_open_anim_lib.setIcon(make_ui_icon("library", ico_col, 16, dpr))
         if hasattr(self, "btn_settings"):
-            self.btn_settings.setIcon(make_ui_icon("settings", ico_col, 14, dpr))
+            self.btn_settings.setIcon(make_ui_icon("settings", ico_col, 16, dpr))
         if hasattr(self, "btn_hist_undo"):
             self.btn_hist_undo.setIcon(make_ui_icon("undo", ico_col, 13, dpr))
         if hasattr(self, "btn_hist_redo"):
@@ -869,23 +877,30 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
         hdr_lay.addWidget(lbl_hdr_ver)
         hdr_lay.addStretch(1)
 
+        tool_cluster = QtWidgets.QWidget()
+        tool_cluster.setObjectName("headerToolCluster")
+        tc_lay = QtWidgets.QHBoxLayout(tool_cluster)
+        tc_lay.setContentsMargins(4, 2, 4, 2)
+        tc_lay.setSpacing(2)
+
         self.btn_al_toggle = QtWidgets.QPushButton("")
         self.btn_al_toggle.setCheckable(True)
         self.btn_al_toggle.setChecked(False)
-        self.btn_al_toggle.setFixedSize(30, 28)
+        self.btn_al_toggle.setFixedSize(30, 26)
         self.btn_open_anim_lib = QtWidgets.QPushButton("")
-        self.btn_open_anim_lib.setFixedSize(30, 28)
+        self.btn_open_anim_lib.setFixedSize(30, 26)
         self.btn_font_popup = QtWidgets.QPushButton("Aa")
-        self.btn_font_popup.setFixedSize(32, 28)
+        self.btn_font_popup.setFixedSize(32, 26)
         self.btn_settings = QtWidgets.QPushButton("")
-        self.btn_settings.setFixedSize(30, 28)
+        self.btn_settings.setFixedSize(30, 26)
         self.btn_help = QtWidgets.QPushButton("?")
-        self.btn_help.setFixedSize(28, 28)
+        self.btn_help.setFixedSize(28, 26)
         for b in (self.btn_al_toggle, self.btn_open_anim_lib, self.btn_font_popup, self.btn_settings, self.btn_help):
             b.setObjectName("headerIconBtn")
             b.setFocusPolicy(QtCore.Qt.NoFocus)
-            b.setIconSize(QtCore.QSize(14, 14))
-            hdr_lay.addWidget(b)
+            b.setIconSize(QtCore.QSize(16, 16))
+            tc_lay.addWidget(b)
+        hdr_lay.addWidget(tool_cluster)
         outer.addWidget(header_bar, 0)
 
         # ---- 顶部选链操作区（100% 纯色极简工作区） ----
@@ -5870,7 +5885,6 @@ class PiaoDaiMaxWindow(QtWidgets.QDialog):
     def _on_toggle_anim_layer_box(self, checked):
         if hasattr(self, "grp_anim_layer"):
             self.grp_anim_layer.setVisible(bool(checked))
-        self.btn_al_toggle.setText("层")
         if checked:
             self.refresh_anim_layer_ui(show_status=False)
 

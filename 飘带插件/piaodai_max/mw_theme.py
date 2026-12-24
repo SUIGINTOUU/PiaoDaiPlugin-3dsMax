@@ -290,12 +290,13 @@ def _get_scaled_bg_pixmap(path_str, target_w, target_h, dpr=1.0):
     return scaled
 
 
-def _get_cached_banner_pixmap(path_str, width, banner_h, opacity, dpr=1.0):
+def _get_cached_banner_pixmap(path_str, width, banner_h, opacity, dpr=1.0, right_inset=0):
     if not path_str or width <= 2 or banner_h <= 2:
         return None
     dpr_v = max(1.0, min(4.0, float(dpr or 1.0)))
     op_v = round(max(0.05, min(0.70, float(opacity))), 2)
-    key = (str(path_str), int(width), int(banner_h), op_v, round(dpr_v, 2))
+    ri_v = max(0, int(right_inset))
+    key = (str(path_str), int(width), int(banner_h), op_v, round(dpr_v, 2), ri_v)
     if key in _BG_BANNER_CACHE:
         _BG_BANNER_CACHE.move_to_end(key)
         return _BG_BANNER_CACHE[key]
@@ -337,13 +338,13 @@ def _get_cached_banner_pixmap(path_str, width, banner_h, opacity, dpr=1.0):
         target_h = max(1, int(round(ph * 1.12)))
         art_pm = cropped.scaledToHeight(target_h, QtCore.Qt.SmoothTransformation)
         art_w_logical = float(art_pm.width()) / dpr_v
-        draw_x = float(width) - art_w_logical - 4.0
+        draw_x = max(80.0, float(width) - art_w_logical - float(ri_v) - 6.0)
         draw_y = 0.0
     else:
         max_art_w = max(1, int(round(float(width) * 0.58 * dpr_v)))
         art_pm = pm.scaled(max_art_w, ph, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
         art_w_logical = min(float(width) * 0.58, float(art_pm.width()) / dpr_v)
-        draw_x = float(width) - art_w_logical
+        draw_x = max(80.0, float(width) - art_w_logical - float(ri_v))
         draw_y = 0.0
 
     eff_op = min(0.92, max(0.12, op_v * 1.75))
@@ -355,11 +356,15 @@ def _get_cached_banner_pixmap(path_str, width, banner_h, opacity, dpr=1.0):
         bp.setOpacity(1.0)
         bp.setCompositionMode(QtGui.QPainter.CompositionMode_DestinationIn)
         fade_left = max(0.0, draw_x)
-        fade_span = max(24.0, float(width) - fade_left)
-        grad = QtGui.QLinearGradient(fade_left, 0.0, float(width), 0.0)
+        fade_right = min(float(width), draw_x + art_w_logical)
+        grad = QtGui.QLinearGradient(fade_left, 0.0, max(fade_left + 24.0, fade_right), 0.0)
         grad.setColorAt(0.0, QtGui.QColor(0, 0, 0, 0))
-        grad.setColorAt(0.45, QtGui.QColor(0, 0, 0, 210))
-        grad.setColorAt(1.0, QtGui.QColor(0, 0, 0, 255))
+        grad.setColorAt(0.38, QtGui.QColor(0, 0, 0, 235))
+        if ri_v > 0:
+            grad.setColorAt(0.78, QtGui.QColor(0, 0, 0, 255))
+            grad.setColorAt(1.0, QtGui.QColor(0, 0, 0, 110))
+        else:
+            grad.setColorAt(1.0, QtGui.QColor(0, 0, 0, 255))
         bp.fillRect(QtCore.QRectF(0.0, 0.0, float(width), float(banner_h)), grad)
     finally:
         bp.end()
@@ -370,7 +375,7 @@ def _get_cached_banner_pixmap(path_str, width, banner_h, opacity, dpr=1.0):
     return out
 
 
-def paint_themed_background(widget, theme_name=DEFAULT_THEME_NAME, bg_enabled=True, bg_opacity=0.34, custom_bg_path="", banner_height=56):
+def paint_themed_background(widget, theme_name=DEFAULT_THEME_NAME, bg_enabled=True, bg_opacity=0.34, custom_bg_path="", banner_height=56, right_inset=0):
     """在主窗口/子窗口顶部绘制超薄渐隐立绘横幅，下方保持 100% 纯中性色极简工作区（零读盘）。"""
     if widget is None:
         return
@@ -403,7 +408,7 @@ def paint_themed_background(widget, theme_name=DEFAULT_THEME_NAME, bg_enabled=Tr
             bg_path = resolve_theme_bg_path(tn, bg_enabled=bg_enabled, custom_bg_path=custom_bg_path)
             if bg_path:
                 dpr = float(widget.devicePixelRatioF()) if hasattr(widget, "devicePixelRatioF") else 1.0
-                banner_pm = _get_cached_banner_pixmap(bg_path, w, bh, bg_opacity, dpr=dpr)
+                banner_pm = _get_cached_banner_pixmap(bg_path, w, bh, bg_opacity, dpr=dpr, right_inset=right_inset)
                 if banner_pm is not None and not banner_pm.isNull():
                     p.drawPixmap(0, 0, banner_pm)
             p.setPen(QtGui.QPen(bdr_col, 1.0))
@@ -443,7 +448,7 @@ def make_ui_icon(name, color_hex="#E4E4E4", size=14, dpr=2.0):
     p = QtGui.QPainter(pm)
     try:
         p.setRenderHint(QtGui.QPainter.Antialiasing, True)
-        pen = QtGui.QPen(col, 1.35, QtCore.Qt.SolidLine, QtCore.Qt.RoundCap, QtCore.Qt.RoundJoin)
+        pen = QtGui.QPen(col, 1.55, QtCore.Qt.SolidLine, QtCore.Qt.RoundCap, QtCore.Qt.RoundJoin)
         p.setPen(pen)
         p.setBrush(QtCore.Qt.NoBrush)
         s = float(sz)
@@ -451,29 +456,36 @@ def make_ui_icon(name, color_hex="#E4E4E4", size=14, dpr=2.0):
         if name == "settings":
             import math
             r_in = s * 0.16
-            r_out = s * 0.34
+            r_out = s * 0.36
             p.drawEllipse(QtCore.QPointF(c, c), r_in, r_in)
             p.drawEllipse(QtCore.QPointF(c, c), r_out, r_out)
             for k in range(8):
                 ang = k * (math.pi / 4.0)
                 x1 = c + math.cos(ang) * (r_out - 0.3)
                 y1 = c + math.sin(ang) * (r_out - 0.3)
-                x2 = c + math.cos(ang) * (s * 0.44)
-                y2 = c + math.sin(ang) * (s * 0.44)
+                x2 = c + math.cos(ang) * (s * 0.47)
+                y2 = c + math.sin(ang) * (s * 0.47)
                 p.drawLine(QtCore.QPointF(x1, y1), QtCore.QPointF(x2, y2))
         elif name == "layers":
             for dy in (-s * 0.22, 0.0, s * 0.22):
                 pts = [
                     QtCore.QPointF(c, c + dy - s * 0.12),
-                    QtCore.QPointF(c + s * 0.36, c + dy),
+                    QtCore.QPointF(c + s * 0.40, c + dy),
                     QtCore.QPointF(c, c + dy + s * 0.12),
-                    QtCore.QPointF(c - s * 0.36, c + dy),
+                    QtCore.QPointF(c - s * 0.40, c + dy),
                 ]
                 p.drawPolygon(QtGui.QPolygonF(pts))
         elif name == "library":
-            p.drawRoundedRect(QtCore.QRectF(s * 0.14, s * 0.24, s * 0.72, s * 0.56), 1.5, 1.5)
-            p.drawLine(QtCore.QPointF(s * 0.14, s * 0.38), QtCore.QPointF(s * 0.86, s * 0.38))
-            p.drawLine(QtCore.QPointF(s * 0.22, s * 0.18), QtCore.QPointF(s * 0.48, s * 0.18))
+            folder_pts = [
+                QtCore.QPointF(s * 0.10, s * 0.22),
+                QtCore.QPointF(s * 0.40, s * 0.22),
+                QtCore.QPointF(s * 0.48, s * 0.32),
+                QtCore.QPointF(s * 0.90, s * 0.32),
+                QtCore.QPointF(s * 0.90, s * 0.80),
+                QtCore.QPointF(s * 0.10, s * 0.80),
+            ]
+            p.drawPolygon(QtGui.QPolygonF(folder_pts))
+            p.drawLine(QtCore.QPointF(s * 0.10, s * 0.44), QtCore.QPointF(s * 0.90, s * 0.44))
         elif name == "undo":
             p.drawArc(QtCore.QRectF(s * 0.22, s * 0.30, s * 0.56, s * 0.48), 0 * 16, 180 * 16)
             p.drawLine(QtCore.QPointF(s * 0.22, s * 0.52), QtCore.QPointF(s * 0.14, s * 0.36))
@@ -693,12 +705,21 @@ def _build_theme_stylesheet(theme_name=DEFAULT_THEME_NAME, custom_accent=None, f
     live_chk_bg = _hex_to_rgba(pbg, 195)
     hdr_hov = _hex_to_rgba("#000000", 22) if is_light else _hex_to_rgba("#ffffff", 22)
     hdr_chk = _hex_to_rgba(acc, 48)
+    hdr_capsule = "rgba(235, 236, 239, 225)" if is_light else "rgba(26, 26, 26, 205)"
     return f"""
 QDialog {{
-    background-color: transparent;
+    background-color: {bg};
     color: {txt};
     font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
     font-size: {fp}px;
+}}
+QDialog#PiaoDaiMaxMainWindow, QDialog#PiaoDaiAnimLibraryWindow, QDialog#PiaoDaiLayerQueueWindow {{
+    background-color: transparent;
+}}
+QWidget#headerToolCluster {{
+    background-color: {hdr_capsule};
+    border: 1px solid {bdr};
+    border-radius: 4px;
 }}
 QLabel, QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QCheckBox, QTabBar::tab, QListWidget, QTreeWidget {{
     font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
@@ -956,6 +977,32 @@ QSlider::handle:horizontal:hover {{
     background: #ffffff;
     border-color: {pbdr};
 }}
+QSlider::groove:vertical {{
+    width: 4px;
+    background: {inp};
+    border: 1px solid {bdr};
+    border-radius: 2px;
+}}
+QSlider::add-page:vertical {{
+    background: {acc};
+    border-radius: 2px;
+}}
+QSlider::sub-page:vertical {{
+    background: {inp};
+    border-radius: 2px;
+}}
+QSlider::handle:vertical {{
+    width: 14px;
+    height: 10px;
+    margin: 0 -5px;
+    border-radius: 2px;
+    background: {thumb_col};
+    border: 1.5px solid {acc};
+}}
+QSlider::handle:vertical:hover {{
+    background: #ffffff;
+    border-color: {pbdr};
+}}
 QScrollBar:vertical {{
     background: transparent;
     width: 7px;
@@ -1024,6 +1071,17 @@ QSlider::sub-page:horizontal:disabled {{
     background: {dis_hdl};
 }}
 QSlider::handle:horizontal:disabled {{
+    background: {dis_hdl};
+    border-color: {dis_bdr};
+}}
+QSlider::groove:vertical:disabled {{
+    background: {dis_inp};
+    border-color: {dis_bdr};
+}}
+QSlider::add-page:vertical:disabled {{
+    background: {dis_hdl};
+}}
+QSlider::handle:vertical:disabled {{
     background: {dis_hdl};
     border-color: {dis_bdr};
 }}
