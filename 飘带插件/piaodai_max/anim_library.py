@@ -333,12 +333,12 @@ class AnimLibraryDialog(QtWidgets.QDialog):
         lbl_hdr = QtWidgets.QLabel("动作与姿态库")
         lbl_hdr.setObjectName("headerTitle")
         hdr_lay.addWidget(lbl_hdr)
-        hdr_lay.addStretch(1)
         self.btn_refresh = QtWidgets.QPushButton("刷新")
         self.btn_refresh.setObjectName("ghostBtn")
         self.btn_refresh.setMinimumWidth(56)
         self.btn_refresh.setToolTip("从磁盘重新同步姿态/动画库（多开 Max 窗口协作或外部改动目录后点这里刷新）。")
         hdr_lay.addWidget(self.btn_refresh)
+        hdr_lay.addStretch(1)
         root.addWidget(hdr_w)
 
         self.splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)

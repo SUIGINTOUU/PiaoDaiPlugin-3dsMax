@@ -186,6 +186,28 @@ def _hex_to_rgba(hex_str, alpha=255):
     return "rgba({}, {}, {}, {})".format(r, g, b, a)
 
 
+def _mix_hex(hex_a, hex_b, t):
+    ha = str(hex_a or "#242424").strip().lstrip("#")
+    hb = str(hex_b or "#8A82D6").strip().lstrip("#")
+    if len(ha) == 3:
+        ha = "".join(c * 2 for c in ha)
+    if len(hb) == 3:
+        hb = "".join(c * 2 for c in hb)
+    try:
+        ra, ga, ba = int(ha[0:2], 16), int(ha[2:4], 16), int(ha[4:6], 16)
+    except Exception:
+        ra, ga, ba = 36, 36, 36
+    try:
+        rb, gb, bb = int(hb[0:2], 16), int(hb[2:4], 16), int(hb[4:6], 16)
+    except Exception:
+        rb, gb, bb = 138, 130, 214
+    u = max(0.0, min(1.0, float(t)))
+    r = int(round(ra + (rb - ra) * u))
+    g = int(round(ga + (gb - ga) * u))
+    b = int(round(ba + (bb - ba) * u))
+    return "#{:02x}{:02x}{:02x}".format(r, g, b)
+
+
 def resolve_theme_bg_path(theme_name=DEFAULT_THEME_NAME, bg_enabled=True, custom_bg_path="", force_check=False):
     if not bg_enabled:
         return None
@@ -355,7 +377,8 @@ def paint_themed_background(widget, theme_name=DEFAULT_THEME_NAME, bg_enabled=Tr
     tn = _normalize_theme_name(theme_name)
     tp = THEME_PRESETS.get(tn, THEME_PRESETS[DEFAULT_THEME_NAME])
     base_col = QtGui.QColor(tp["bg"])
-    hdr_col = QtGui.QColor(tp.get("input", "#1E1E1E"))
+    hdr_hex = tp.get("input", "#1E1E1E") if tn == "浅色日间" else _mix_hex(tp.get("input", "#1E1E1E"), tp.get("accent", "#8A82D6"), 0.08)
+    hdr_col = QtGui.QColor(hdr_hex)
     bdr_col = QtGui.QColor(tp.get("border", "#3A3A3A"))
     acc_col = QtGui.QColor(tp.get("accent", "#8A82D6"))
     w = int(widget.width())
@@ -368,6 +391,15 @@ def paint_themed_background(widget, theme_name=DEFAULT_THEME_NAME, bg_enabled=Tr
         bh = min(max(0, int(banner_height)), h)
         if bh > 0:
             p.fillRect(0, 0, w, bh, hdr_col)
+            if tn != "浅色日间":
+                wash = QtGui.QRadialGradient(float(w) * 0.85, float(bh) * 0.5, float(max(w, bh)) * 0.55)
+                w0 = QtGui.QColor(acc_col)
+                w0.setAlpha(32)
+                w1 = QtGui.QColor(acc_col)
+                w1.setAlpha(0)
+                wash.setColorAt(0.0, w0)
+                wash.setColorAt(1.0, w1)
+                p.fillRect(0, 0, w, bh, wash)
             bg_path = resolve_theme_bg_path(tn, bg_enabled=bg_enabled, custom_bg_path=custom_bg_path)
             if bg_path:
                 dpr = float(widget.devicePixelRatioF()) if hasattr(widget, "devicePixelRatioF") else 1.0
@@ -376,10 +408,15 @@ def paint_themed_background(widget, theme_name=DEFAULT_THEME_NAME, bg_enabled=Tr
                     p.drawPixmap(0, 0, banner_pm)
             p.setPen(QtGui.QPen(bdr_col, 1.0))
             p.drawLine(0, bh - 1, w, bh - 1)
-            acc_line = QtGui.QColor(acc_col)
-            acc_line.setAlpha(140)
-            p.setPen(QtGui.QPen(acc_line, 1.0))
-            p.drawLine(0, bh - 1, int(w * 0.45), bh - 1)
+            line_grad = QtGui.QLinearGradient(0.0, 0.0, float(w) * 0.65, 0.0)
+            lc0 = QtGui.QColor(acc_col)
+            lc0.setAlpha(160)
+            lc1 = QtGui.QColor(acc_col)
+            lc1.setAlpha(0)
+            line_grad.setColorAt(0.0, lc0)
+            line_grad.setColorAt(1.0, lc1)
+            p.setPen(QtGui.QPen(QtGui.QBrush(line_grad), 1.0))
+            p.drawLine(0, bh - 1, int(w * 0.65), bh - 1)
     finally:
         p.end()
 
@@ -639,7 +676,12 @@ def _build_theme_stylesheet(theme_name=DEFAULT_THEME_NAME, custom_accent=None, f
     bg, panel, inp, btn, btn_h = tp["bg"], tp["panel"], tp["input"], tp["btn"], tp["btn_hover"]
     bdr, txt, muted, acc, pbg, pbdr = tp["border"], tp["text"], tp["muted"], tp["accent"], tp["primary_bg"], tp["primary_border"]
     is_light = (tn == "浅色日间")
-    bdr_hover = "#A8ACB4" if is_light else "#525252"
+    bdr_hover = _mix_hex("#A8ACB4" if is_light else "#525252", acc, 0.35)
+    item_hover = _hex_to_rgba(acc, 24 if is_light else 28)
+    item_sel_active = _hex_to_rgba(pbg, 165 if is_light else 150)
+    item_sel_inactive = _hex_to_rgba(pbg, 95 if is_light else 88)
+    tab_sel_wash = _hex_to_rgba(acc, 18)
+    ver_col = _mix_hex(muted, acc, 0.45)
     thumb_col = "#4A4E57" if is_light else "#D0D0D0"
     scroll_h = "#B5B9C2" if is_light else "#484848"
     dis_box = "#DFE1E5" if is_light else "#212121"
@@ -673,7 +715,7 @@ QLabel#headerTitle {{
     background: transparent;
 }}
 QLabel#headerVersion {{
-    color: {muted};
+    color: {ver_col};
     font-size: {sp}px;
     background: transparent;
 }}
@@ -786,7 +828,7 @@ QTabBar::tab:hover {{
     color: {txt};
 }}
 QTabBar::tab:selected {{
-    background-color: transparent;
+    background-color: {tab_sel_wash};
     color: {txt};
     border-bottom: 2px solid {acc};
     font-weight: 600;
@@ -819,15 +861,74 @@ QComboBox QAbstractItemView, QMenu {{
     selection-background-color: {pbg};
     selection-color: #ffffff;
 }}
+QComboBox QAbstractItemView::item:selected {{
+    background-color: {pbg};
+    color: #ffffff;
+}}
+QListWidget::item, QTreeWidget::item {{
+    padding: 2px 4px;
+    border-radius: 2px;
+    border: 1px solid transparent;
+}}
+QListWidget::item:hover, QTreeWidget::item:hover {{
+    background-color: {item_hover};
+}}
+QListWidget::item:selected, QTreeWidget::item:selected {{
+    background-color: {item_sel_inactive};
+    color: {txt};
+    border: 1px solid {pbdr};
+}}
+QListWidget::item:selected:active, QTreeWidget::item:selected:active {{
+    background-color: {item_sel_active};
+    color: #ffffff;
+    border: 1px solid {acc};
+}}
+QListWidget::item:selected:!active, QTreeWidget::item:selected:!active {{
+    background-color: {item_sel_inactive};
+    color: {txt};
+    border: 1px solid {pbdr};
+}}
+QListWidget::item:focus, QTreeWidget::item:focus {{
+    outline: none;
+}}
 QCheckBox {{
     color: {txt};
     spacing: 5px;
+}}
+QCheckBox::indicator, QListWidget::indicator, QTreeWidget::indicator {{
+    width: 13px;
+    height: 13px;
+    border-radius: 2px;
+    background-color: {inp};
+    border: 1px solid {bdr_hover};
+}}
+QCheckBox::indicator:hover, QListWidget::indicator:hover, QTreeWidget::indicator:hover {{
+    border-color: {acc};
+}}
+QCheckBox::indicator:checked, QListWidget::indicator:checked, QTreeWidget::indicator:checked {{
+    background-color: {acc};
+    border: 2px solid {inp};
+}}
+QCheckBox::indicator:disabled, QListWidget::indicator:disabled, QTreeWidget::indicator:disabled {{
+    background-color: {dis_inp};
+    border: 1px solid {dis_bdr};
+}}
+QCheckBox::indicator:checked:disabled, QListWidget::indicator:checked:disabled, QTreeWidget::indicator:checked:disabled {{
+    background-color: {dis_hdl};
+    border: 2px solid {dis_inp};
 }}
 QLabel {{
     color: {txt};
     background-color: transparent;
 }}
-QLabel#chainBanner, QLabel#keysBanner {{
+QLabel#chainBanner {{
+    background-color: {inp};
+    border: 1px solid {bdr};
+    border-left: 2px solid {acc};
+    border-radius: 2px;
+    padding: 3px 6px;
+}}
+QLabel#keysBanner {{
     background-color: {inp};
     border: 1px solid {bdr};
     border-radius: 2px;
@@ -849,11 +950,11 @@ QSlider::handle:horizontal {{
     margin: -5px 0;
     border-radius: 2px;
     background: {thumb_col};
-    border: 1px solid {bdr};
+    border: 1.5px solid {acc};
 }}
 QSlider::handle:horizontal:hover {{
     background: #ffffff;
-    border-color: {acc};
+    border-color: {pbdr};
 }}
 QScrollBar:vertical {{
     background: transparent;
